@@ -13,6 +13,17 @@
   `capio, capere, cepi, captum`. Same fix corrects `nego` (`negass` →
   `negav`/`negat`) and `inprudens` (gains comparative stems). No other headword
   changes (full-lexicon diff).
+- **Indefinite pronouns had no citation form.** `pronominal_citation` /
+  `format_principal_parts` table gains `aliquis, aliquid`; `quisquis, quidquid`;
+  `quisque, quidque`; `quisquam, quidquam`; `quispiam, quidpiam`;
+  `ecquis, ecquid`; `numquis, numquid` (masc./fem. + neuter) and
+  `aliqui, aliqua, aliquod`; `quidam, quaedam, quiddam`;
+  `quivis, quaevis, quidvis`; `quilibet, quaelibet, quidlibet`;
+  `quicumque, quaecumque, quodcumque`; `uterque, utraque, utrumque`.
+  `uterque` was previously cited as `uter, utra, utrum`.
+- Pronoun lookup normalizes j→i, v→u, so u-form spaCy lemmas (`quiuis`) match.
+  Full-lexicon diff: 10 entries change, all listed above (incl. adverb `aliqui`,
+  which now takes the pronoun citation, as `hic` does).
 - Lexicon/analyzer cache key now includes a hash of `build.py`, so edits to build
   logic invalidate the cache without a version bump.
 

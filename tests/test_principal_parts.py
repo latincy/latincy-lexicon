@@ -339,6 +339,33 @@ def test_pron_alius_irregular_neuter():
     ) == "alius, alia, aliud"
 
 
+def test_pronominal_citation_indefinites_two_form():
+    # Substantive quis-type: masc./fem. + neuter only.
+    assert pronominal_citation("aliquis") == "aliquis, aliquid"
+    assert pronominal_citation("quisquis") == "quisquis, quidquid"
+    assert pronominal_citation("quisque") == "quisque, quidque"
+    assert pronominal_citation("quisquam") == "quisquam, quidquam"
+    assert pronominal_citation("ecquis") == "ecquis, ecquid"
+
+
+def test_pronominal_citation_indefinites_three_gender():
+    assert pronominal_citation("quidam") == "quidam, quaedam, quiddam"
+    assert pronominal_citation("quicumque") == "quicumque, quaecumque, quodcumque"
+    assert pronominal_citation("aliqui") == "aliqui, aliqua, aliquod"
+
+
+def test_pronominal_citation_u_form_lemma():
+    # spaCy lemmas are u-normalized; cite in v-form either way.
+    assert pronominal_citation("quiuis") == "quivis, quaevis, quidvis"
+    assert pronominal_citation("quivis") == "quivis, quaevis, quidvis"
+
+
+def test_pron_uterque_not_uter():
+    assert format_principal_parts(
+        {"pos": "PRON", "headword": "uterque", "principal_parts": ["utr", "utr"]}
+    ) == "uterque, utraque, utrumque"
+
+
 def test_num_unus_shows_a_um():
     assert format_principal_parts(
         {"pos": "NUM", "headword": "unus", "principal_parts": ["un", "un"]}

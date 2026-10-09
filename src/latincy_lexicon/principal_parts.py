@@ -12,10 +12,12 @@ from __future__ import annotations
 
 GENDER_ABBREV = {"M": "m.", "F": "f.", "N": "n.", "C": "c."}
 
-#: Irregular three-gender citation forms for demonstratives, the relative/
-#: interrogative, and pronominal adjectives whose neuter isn't ``-um``. Keyed by
-#: (lowercased) headword and checked before POS dispatch so the demonstrative
-#: wins even when the top lexicon homograph is an adverb (e.g. ``hic``).
+#: Irregular citation forms for demonstratives, the relative/interrogative, the
+#: indefinites, and pronominal adjectives whose neuter isn't ``-um``. Substantive
+#: ``quis``-type pronouns cite masc./fem. + neuter (``aliquis, aliquid``); the rest
+#: cite all three genders. Keyed by ``_pron_key`` (lowercased, i/u-normalized) and
+#: checked before POS dispatch so the pronoun wins even when the top lexicon
+#: homograph is another POS (``hic`` adverb; ``uterque`` read as ``uter`` + -que).
 _PRONOMINAL = {
     "ille": "ille, illa, illud",
     "iste": "iste, ista, istud",
@@ -25,6 +27,19 @@ _PRONOMINAL = {
     "idem": "idem, eadem, idem",
     "qui": "qui, quae, quod",
     "quis": "quis, quid",
+    "aliquis": "aliquis, aliquid",
+    "quisquis": "quisquis, quidquid",
+    "quisque": "quisque, quidque",
+    "quisquam": "quisquam, quidquam",
+    "quispiam": "quispiam, quidpiam",
+    "ecquis": "ecquis, ecquid",
+    "numquis": "numquis, numquid",
+    "aliqui": "aliqui, aliqua, aliquod",
+    "quidam": "quidam, quaedam, quiddam",
+    "quiuis": "quivis, quaevis, quidvis",
+    "quilibet": "quilibet, quaelibet, quidlibet",
+    "quicumque": "quicumque, quaecumque, quodcumque",
+    "uterque": "uterque, utraque, utrumque",
     "alius": "alius, alia, aliud",
     "alter": "alter, altera, alterum",
     "uter": "uter, utra, utrum",
@@ -40,7 +55,12 @@ def pronominal_citation(lemma: str | None) -> str | None:
     prefer this lemma-keyed lookup over reconstructing from the lexicon entry."""
     if not lemma:
         return None
-    return _PRONOMINAL.get(lemma.lower())
+    return _PRONOMINAL.get(_pron_key(lemma))
+
+
+def _pron_key(word: str) -> str:
+    """Lookup key: lowercased, j→i and v→u (spaCy lemmas arrive as ``quiuis``)."""
+    return word.lower().replace("j", "i").replace("v", "u")
 
 
 def format_principal_parts(entry: dict) -> str | None:
@@ -49,8 +69,8 @@ def format_principal_parts(entry: dict) -> str | None:
     stems = entry.get("principal_parts") or []
     if not hw or not stems:
         return None
-    if hw.lower() in _PRONOMINAL:
-        return _PRONOMINAL[hw.lower()]
+    if _pron_key(hw) in _PRONOMINAL:
+        return _PRONOMINAL[_pron_key(hw)]
     if entry.get("defective"):
         cit = _format_defective(pos, hw, stems, entry.get("verb_kind"))
         if cit is not None:
