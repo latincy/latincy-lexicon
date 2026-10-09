@@ -1174,16 +1174,23 @@ def _clean_glosses(
     return glosses, source_refs, gloss_orig
 
 
-def _dedup_rank(entry: dict) -> tuple[int, int]:
-    """Authority rank for dedup tiebreaking: (source priority, frequency).
+def _dedup_rank(entry: dict) -> tuple[int, int, int]:
+    """Authority rank for dedup tiebreaking: (source, frequency, completeness).
 
     Source dominates (classical dictionaries outrank Whitaker overlays); when
     two duplicates share a source, the more frequent one wins so the canonical
-    homograph beats a rarer stub with identical (headword, pos, glosses).
+    homograph beats a rarer stub with identical (headword, pos, glosses). A
+    final tie, for verbs and adjectives only, goes to the entry with more real
+    (non-``zzz``) stems, so a stub twin (``capio`` caps/zzz) cannot beat the full
+    paradigm (cap/cep/capt) just by being listed first in DICTLINE. Nouns are
+    excluded: repeated or short stems are normal there (cuma vs Greek cumat-).
     """
     return (
         _SOURCE_PRIORITY.get(entry.get("source", "X"), 0),
         _FREQ_PRIORITY.get(entry.get("freq", "X"), 0),
+        len(entry.get("principal_parts", []))
+        if entry.get("pos") in ("V", "ADJ")
+        else 0,
     )
 
 
@@ -1403,14 +1410,18 @@ def _cache_dir() -> Path:
 
 
 def _lexicon_cache_key(base: Path) -> str:
-    """Cache key = package version + a hash of the DICTLINE the build reads.
+    """Cache key = package version + a hash of the DICTLINE and of this module.
 
     Version discriminates releases (code + bundled data move together); the
-    DICTLINE hash distinguishes bundled vs. vendor data and catches local edits.
+    DICTLINE hash distinguishes bundled vs. vendor data and catches local edits;
+    the build.py hash invalidates the cache when build logic changes without a
+    version bump (dev edits).
     """
     from latincy_lexicon import __version__
 
-    digest = hashlib.sha256((base / "DICTLINE.GEN").read_bytes()).hexdigest()[:16]
+    h = hashlib.sha256((base / "DICTLINE.GEN").read_bytes())
+    h.update(Path(__file__).read_bytes())
+    digest = h.hexdigest()[:16]
     return f"{__version__}-{digest}"
 
 

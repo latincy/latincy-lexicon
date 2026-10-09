@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.13.1] — unreleased
+
+*Draft by Claude; unpublished until reviewed by Patrick.*
+
+### Fixed
+- **`capio` cited as `capio, capere, capsi`.** DICTLINE lists a `caps/zzz` stub
+  (V 8 3) before the full `cap/cep/capt` entry (V 3 1), same source, freq and
+  glosses; the dedup tie went to whichever came first. `_dedup_rank` now breaks
+  source/freq ties by stem count (verbs and adjectives only; nouns excluded since
+  short or repeated stems are normal there). Citation is now
+  `capio, capere, cepi, captum`. Same fix corrects `nego` (`negass` →
+  `negav`/`negat`) and `inprudens` (gains comparative stems). No other headword
+  changes (full-lexicon diff).
+- Lexicon/analyzer cache key now includes a hash of `build.py`, so edits to build
+  logic invalidate the cache without a version bump.
+
 ## [0.13.0] — 2026-10-05
 
 Includes all of [0.12.0] below, which was not published separately.

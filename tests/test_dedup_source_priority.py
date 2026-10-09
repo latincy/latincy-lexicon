@@ -75,3 +75,18 @@ def test_pario_keeps_frequency_a_homograph(lexicon):
         f"expected classical supine 'part', got {e['principal_parts']}"
     )
     assert format_principal_parts(e) == "pario, parere, peperi, partum"
+
+
+def test_capio_keeps_full_paradigm_over_caps_stub(lexicon):
+    """DICTLINE lists a `capi/cap/caps/zzz` stub (V 8 3) before the full
+    `capi/cap/cep/capt` entry (V 3 1), same source and freq, same glosses.
+    Neither source nor frequency splits them; the completeness tiebreak must
+    keep the full paradigm so the citation is `capio, capere, cepi, captum`,
+    not `capio, capere, capsi` (reported against vocab for `ceperis`)."""
+    from latincy_lexicon.principal_parts import format_principal_parts
+
+    entries = _verb_entries(lexicon, "capio")
+    assert len(entries) == 1, f"expected one capio verb entry; got {entries}"
+    e = entries[0]
+    assert "caps" not in e["principal_parts"], e["principal_parts"]
+    assert format_principal_parts(e) == "capio, capere, cepi, captum"
