@@ -279,6 +279,44 @@ reason = "test"
         _apply_overrides(entries, ovr_dir)
 
 
+def test_apply_overrides_match_all(tmp_path: Path) -> None:
+    """``match = "all"`` applies to every matching entry (WW continuation
+    lines); without it only the first match changes."""
+    def entries():
+        return [
+            _entry("ed", "V", "emit;", id=1, decl_which=1, decl_var=1),
+            _entry("ed", "V", "|utter;", id=2, decl_which=1, decl_var=1),
+            _entry("ed", "V", "eat;", id=3, decl_which=3, decl_var=1),
+        ]
+    body = """
+id = "OVR-T"
+date = 2026-10-28
+author = "test"
+status = "active"
+
+[target]
+lemma = "ed"
+pos = "V"
+decl_which = 1
+decl_var = 1
+{match}
+
+[change]
+field = "decl_which"
+to = 3
+
+reason = "test"
+"""
+    for match, expected in (('match = "all"', [3, 3, 3]), ("", [3, 1, 3])):
+        ovr_dir = tmp_path / f"overrides{bool(match)}"
+        ovr_dir.mkdir()
+        (ovr_dir / "OVR-T.toml").write_text(body.format(match=match).strip())
+        es = entries()
+        _apply_overrides(es, ovr_dir)
+        assert [e["decl_which"] for e in es] == expected
+        assert "_overrides" not in es[2]
+
+
 def test_apply_overrides_missing_dir_is_noop(tmp_path: Path) -> None:
     """If the overrides directory doesn't exist, build proceeds normally
     (for forks/repos that haven't adopted the layer yet)."""

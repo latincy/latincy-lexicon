@@ -36,6 +36,8 @@ lemma = "neque"                     # headword to match (against entry stem1)
 pos = "CONJ"                        # POS to disambiguate homographs
 # decl_which = 3                    # optional — pin one homograph sharing
 # decl_var = 1                      #   (stem1, pos) when several exist
+# match = "all"                     # optional — every matching entry, not just
+                                    #   the first (WW continuation lines)
 
 [change]
 field = "meaning"                   # the DictEntry field to replace

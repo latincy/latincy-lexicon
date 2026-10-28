@@ -164,9 +164,9 @@ doc[0]._.reinflect(Tense="Imp", Number="Plur")  # "amabant"
 The `Generator` class can be used independently of spaCy:
 
 ```python
-from latincy_lexicon.generator import Generator
+from latincy_lexicon import build_generator
 
-gen = Generator.from_json("data/json/analyzer.json")
+gen = build_generator()  # bundled data; or Generator.from_json("analyzer.json")
 
 # Generate all forms of a lemma. sort="paradigm" gives traditional
 # pedagogical order (present → imperfect → future, …); the default
@@ -196,11 +196,16 @@ By default `generate()` returns the **clean textbook paradigm**. Forms outside t
 ```python
 clean = gen.generate("puella")                         # textbook paradigm
 full  = gen.generate("puella", include_variants=True)  # + puellabus, puellai, …
+
+servo = gen.generate("servo")                          # no servassit, servasso
+bear  = gen.generate("pario", attested="peperit")      # one homograph's entries
+for entry in gen.lookup("pario"):
+    forms = gen.generate_entry(entry, "pario")         # per-entry paradigm
 ```
 
 Every `Form` still carries the `alternate` flag, so a consumer can inspect or re-filter as needed. `to_lookup_dict()` uses the exhaustive set automatically, so form→lemma coverage stays maximal for NLP.
 
-**Note on verbs:** verb forms are currently returned exhaustively even by default (`include_variants` does not yet filter them). The verb-alternate detector over-flags the standard forms of *irregular* verbs — `esse`, `posse`, the present system of `eo`, `fers`/`fert` — so filtering verb alternates is not yet reliable and is deferred to a future release. The `alternate` flag on verb forms should therefore be treated as advisory.
+<<PJB: verbs filtered by default; clean forms first per cell; -ius/-ium gen. sg. -ii canonical; generate_entry / attested= for homographs>>
 
 ## Acknowledgments
 

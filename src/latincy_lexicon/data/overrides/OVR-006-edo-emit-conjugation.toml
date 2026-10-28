@@ -1,0 +1,22 @@
+id = "OVR-006"
+date = 2026-10-28
+author = "patrick@diyclassics.org"
+status = "active"
+
+[target]
+# edo "put forth" (stems ed/ed/edid/edit) — not edo "eat" (V 3 1 / V 7 3).
+# Its senses span seven continuation lines; correct all of them.
+lemma = "ed"
+pos = "V"
+decl_which = 1
+decl_var = 1
+match = "all"
+
+[change]
+field = "decl_which"
+to = 3
+
+reason = """
+<<PJB: why edo "put forth" is corrected from V 1 1 to V 3 1>>
+"""
+reason_short = "<<PJB: one-line reason>>"

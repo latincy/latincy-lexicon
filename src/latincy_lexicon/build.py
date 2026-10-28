@@ -23,6 +23,7 @@ from latincy_lexicon.models import DictEntry, Inflection
 
 if TYPE_CHECKING:
     from latincy_lexicon.analyzer import Analyzer
+    from latincy_lexicon.generator import Generator
 
 
 # Source-code priority for dedup tiebreaking. Higher = more authoritative.
@@ -321,26 +322,30 @@ def _apply_one_override(entries: list[dict], ovr: dict) -> None:
     the latter lets one override edit several fields of the same entry as one
     attributable record (e.g. backfilling both ``stem3`` and ``stem4`` of a
     truncated stub). The ``[target]`` may carry optional ``decl_which`` /
-    ``decl_var`` to disambiguate homographs sharing (stem1, pos).
+    ``decl_var`` to disambiguate homographs sharing (stem1, pos), and
+    ``match = "all"`` to apply to every matching entry rather than the first
+    (WW splits one word's senses across several continuation lines).
     """
     ovr_id = ovr["id"]
     target = ovr["target"]
 
-    target_entry = _find_entry(
+    matches = _find_entries(
         entries, target["lemma"], target["pos"],
         decl_which=target.get("decl_which"), decl_var=target.get("decl_var"),
     )
-    if target_entry is None:
+    if not matches:
         raise ValueError(
             f"{ovr_id}: target entry not found "
             f"(lemma={target['lemma']!r}, pos={target['pos']!r})"
         )
+    targets = matches if target.get("match") == "all" else matches[:1]
 
     changes = ovr["change"]
     if isinstance(changes, dict):
         changes = [changes]
-    for change in changes:
-        _apply_one_change(entries, ovr, target_entry, change)
+    for target_entry in targets:
+        for change in changes:
+            _apply_one_change(entries, ovr, target_entry, change)
 
 
 def _apply_one_change(
@@ -399,15 +404,23 @@ def _find_entry(
     When ``decl_which`` / ``decl_var`` are given, they further constrain the
     match so an override can target one of several homographs.
     """
-    for e in entries:
-        if e.get("stem1") != lemma or e.get("pos") != pos:
-            continue
-        if decl_which is not None and e.get("decl_which") != decl_which:
-            continue
-        if decl_var is not None and e.get("decl_var") != decl_var:
-            continue
-        return e
-    return None
+    matches = _find_entries(
+        entries, lemma, pos, decl_which=decl_which, decl_var=decl_var,
+    )
+    return matches[0] if matches else None
+
+
+def _find_entries(
+    entries: list[dict], lemma: str, pos: str,
+    *, decl_which: int | None = None, decl_var: int | None = None,
+) -> list[dict]:
+    """Return every entry matching stem1==lemma and pos (see :func:`_find_entry`)."""
+    return [
+        e for e in entries
+        if e.get("stem1") == lemma and e.get("pos") == pos
+        and (decl_which is None or e.get("decl_which") == decl_which)
+        and (decl_var is None or e.get("decl_var") == decl_var)
+    ]
 
 
 def _patch_sum_esse(
@@ -1410,17 +1423,21 @@ def _cache_dir() -> Path:
 
 
 def _lexicon_cache_key(base: Path) -> str:
-    """Cache key = package version + a hash of the DICTLINE and of this module.
+    """Cache key = package version + a hash of the DICTLINE, this module and the overrides.
 
     Version discriminates releases (code + bundled data move together); the
     DICTLINE hash distinguishes bundled vs. vendor data and catches local edits;
-    the build.py hash invalidates the cache when build logic changes without a
-    version bump (dev edits).
+    the build.py and override hashes invalidate the cache when build logic or a
+    curated override changes without a version bump (dev edits).
     """
     from latincy_lexicon import __version__
 
     h = hashlib.sha256((base / "DICTLINE.GEN").read_bytes())
     h.update(Path(__file__).read_bytes())
+    overrides = _overrides_dir()
+    if overrides.is_dir():
+        for path in sorted(overrides.glob("OVR-*.toml")):
+            h.update(path.read_bytes())
     digest = h.hexdigest()[:16]
     return f"{__version__}-{digest}"
 
@@ -1539,6 +1556,14 @@ def build_analyzer(
     If a lexicon is also needed, prefer :func:`build_lexicon_and_analyzer` — it
     shares the ~5s :func:`_prepare` parse across both instead of paying it twice.
     """
+    payload = _cached_analyzer_payload(vendor, use_cache)
+    return _analyzer_from_payload(payload, macron_path=macron_path)
+
+
+def _cached_analyzer_payload(
+    vendor: str | Path | None, use_cache: bool,
+) -> dict:
+    """The analyzer payload, from the disk cache or a fresh :func:`_prepare` parse."""
     base = data_dir() if vendor is None else Path(vendor)
     cache_file = _analyzer_cache_file(base)
 
@@ -1552,8 +1577,28 @@ def build_analyzer(
         )
         if use_cache:
             _write_json_cache(cache_file, payload)
+    return payload
 
-    return _analyzer_from_payload(payload, macron_path=macron_path)
+
+def build_generator(
+    vendor: str | Path | None = None, *, use_cache: bool = True,
+) -> "Generator":
+    """Build the paradigm :class:`~latincy_lexicon.generator.Generator` in memory.
+
+    Uses the same bundled WW data and the same disk cache as
+    :func:`build_analyzer` (the generator reads the analyzer payload), so no
+    prebuilt ``analyzer.json`` is needed and a warm analyzer cache is reused.
+    Pass ``use_cache=False`` to force a rebuild.
+    """
+    from latincy_lexicon.generator import Generator
+
+    payload = _cached_analyzer_payload(vendor, use_cache)
+    return Generator(
+        entries=payload["entries"],
+        inflections=payload["inflections"],
+        uniques=payload["uniques"],
+        headwords={int(k): v for k, v in payload["headwords"].items()},
+    )
 
 
 def build_lexicon_and_analyzer(

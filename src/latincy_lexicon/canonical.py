@@ -70,6 +70,46 @@ def verb_stems(
     return pres, perf, conj, has_ppp, sup
 
 
+#: WW ``V (decl_which, decl_var)`` → regular conjugation. Anything absent is an
+#: irregular/defective class — ``(3, 2)`` fero, ``(3, 3)`` fio, ``(5, *)``
+#: sum/possum, ``(6, *)`` eo/volo, ``(7, *)`` aio/inquam/edo — whose athematic
+#: forms the regular ending tables would mis-flag; ``conj`` is ``None`` for them.
+_WW_CONJ = {(1, 1): 1, (2, 1): 2, (3, 1): 3, (3, 4): 4}
+
+#: WW class 8 holds the parallel sigmatic/syncopated paradigm (``amass-``,
+#: ``caps-``, ``servass-``) alongside a verb's regular entry; every form it
+#: produces is non-canonical.
+SIGMATIC_CLASS = 8
+
+
+def entry_verb_stems(
+    entry: dict,
+) -> tuple[str, str, int | None, bool, str, bool]:
+    """Return ``(pres, perf, conj, has_real_ppp, supine, third_io)`` for a WW verb entry.
+
+    Unlike :func:`verb_stems`, which infers the conjugation from the headword
+    shape (so 1st-conj ``creo``/``nuntio``/``do`` read as 2nd/4th/3rd), this reads
+    it from the entry's own ``decl_which``/``decl_var`` class and takes the stems
+    from their fixed DICTLINE slots (stem1 present, stem3 perfect, stem4 supine).
+    """
+    def stem(i: int) -> str:
+        s = entry.get(f"stem{i}") or ""
+        return "" if s == "zzz" else s
+
+    dw, dv = entry.get("decl_which"), entry.get("decl_var")
+    conj = _WW_CONJ.get((dw, dv))
+    pres, perf, sup = stem(1), stem(3), stem(4)
+    if conj == 1 and perf.endswith("ass"):
+        perf = perf[:-3] + "av"
+    # sum's stem4 ``fut`` feeds only the future participle; there is no PPP.
+    has_ppp = bool(sup) and dw != 5
+    # 3rd-io verbs (capio) are V 3 1 with a present stem ending -i; they build
+    # some present forms on the consonant stem (capere), so present-system
+    # ending validation is skipped for them.
+    third_io = conj == 3 and pres.endswith("i")
+    return pres, perf, conj, has_ppp, sup, third_io
+
+
 def _select_perf_stem(pres: str, stems: list[str]) -> tuple[str, bool]:
     if len(stems) >= 4:
         return stems[2], True
@@ -215,7 +255,7 @@ def _is_finite_alternate(
     return False
 
 
-def _is_inf_alternate(form, tense, voice, perf_stem) -> bool:
+def _is_inf_alternate(form, tense, voice, perf_stem, conj=None) -> bool:
     if tense in _PERF_SYS_TENSES:
         if perf_stem and not form.startswith(perf_stem):
             return True
@@ -223,7 +263,9 @@ def _is_inf_alternate(form, tense, voice, perf_stem) -> bool:
             return True
         return False
     if tense == "Pres":
-        if voice == "Act" and not form.endswith("re"):
+        # Athematic infinitives of irregular classes (esse, posse, velle) do
+        # not end -re; only regular conjugations are held to it.
+        if voice == "Act" and conj and not form.endswith("re"):
             return True
         if voice == "Pass" and not (form.endswith("ri") or form.endswith("i")):
             return True
@@ -286,7 +328,8 @@ def is_verb_form_alternate(
     ``rule`` carries WW field codes (tense/mood/voice/person/number); they are
     mapped into the UD-ish space the discriminators use. ``third_io`` suppresses
     present-system ending validation for 3rd-io verbs. Conservative: unknown
-    codes or missing stems default to canonical (not alternate).
+    codes or missing stems default to canonical (not alternate). ``conj=None``
+    (an irregular class) leaves only the perfect-stem test in force.
     """
     tense = _TENSE.get(rule.get("tense", "X"))
     mood = _MOOD.get(rule.get("mood", "X"))
@@ -294,7 +337,7 @@ def is_verb_form_alternate(
     if tense is None or mood is None:
         return False
     if mood == "Inf":
-        return _is_inf_alternate(surface, tense, voice or "", perf_stem)
+        return _is_inf_alternate(surface, tense, voice or "", perf_stem, conj)
     person = rule.get("person", "0")
     number = _NUMBER.get(rule.get("number", "X"), "")
     return _is_finite_alternate(

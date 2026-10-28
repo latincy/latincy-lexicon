@@ -15,9 +15,10 @@ from pathlib import Path
 
 from latincy_lexicon.align.normalize import normalize_latin
 from latincy_lexicon.canonical import (
+    SIGMATIC_CLASS,
+    entry_verb_stems,
     is_participle_alternate,
     is_verb_form_alternate,
-    verb_stems,
 )
 
 
@@ -184,6 +185,47 @@ def _ud_pos(entry: dict) -> str:
     return _POS_MAP.get(pos, "X")
 
 
+#: WW noun classes for -ius/-ium 2nd-declension nouns (N 2 4 ``consilium``,
+#: ``gladius``; N 2 5 ``filius``), whose genitive singular has a contracted
+#: (``fili``) and a full (``filii``) spelling.
+_IUS_NOUN_CLASSES = {(2, 4), (2, 5)}
+
+#: Ending (on stem2, which already ends -i) of the canonical -ius/-ium genitive
+#: singular: ``"i"`` gives ``filii``/``consilii``, the spelling
+#: ``format_principal_parts`` cites; ``""`` would give contracted ``fili``.
+_IUS_GENITIVE_ENDING = "i"
+
+
+def _clean_first(forms: list["Form"]) -> list["Form"]:
+    """Within each cell (same UPOS + feats), list non-alternate forms first.
+
+    Cells keep their positions; only the forms inside a multi-form cell are
+    reordered (stably), so "first form of a cell" is always a clean one when
+    the cell has one.
+    """
+    positions: dict[tuple[str, str], list[int]] = {}
+    for i, f in enumerate(forms):
+        positions.setdefault((f.upos, f.feats), []).append(i)
+    out = list(forms)
+    for idxs in positions.values():
+        if len(idxs) > 1:
+            cell = sorted((forms[i] for i in idxs), key=lambda f: f.alternate)
+            for i, f in zip(idxs, cell):
+                out[i] = f
+    return out
+
+
+def _freq_rank(entry: dict) -> int:
+    """WW frequency code → rank (lower is more frequent; unknown sorts last)."""
+    freq = entry.get("freq") or ""
+    return "ABCDEFINM".index(freq) if len(freq) == 1 and freq in "ABCDEFINM" else 9
+
+
+def _first_sense(entry: dict) -> str:
+    """An entry's meaning up to the first ``;`` (lowercased, trimmed)."""
+    return (entry.get("meaning") or "").split(";")[0].strip().lower()
+
+
 def _drop_fake_comparatives(forms: list["Form"]) -> list["Form"]:
     """Drop synthetic Degree=Cmp/Sup rows that don't actually compare.
 
@@ -215,8 +257,8 @@ class Form:
     ``alternate`` marks a form that is real Latin but not part of the
     canonical textbook paradigm — Plautine sigmatic forms (``amasso``),
     archaic infinitives (``amarier``), wrong-stem homonym artefacts, and
-    similar. Consumers building a clean paradigm display can filter on it;
-    the default ``generate()`` still emits every form (exhaustive for NLP).
+    similar. ``generate()`` drops these by default; pass
+    ``include_variants=True`` for the exhaustive set (NLP coverage).
     """
     form: str
     lemma: str
@@ -528,6 +570,7 @@ class Generator:
         pos: str | None = None,
         sort: str = "ud",
         include_variants: bool = False,
+        attested: str | None = None,
     ) -> list[Form]:
         """Generate all inflected forms of *lemma*.
 
@@ -552,6 +595,12 @@ class Generator:
                 alternates (Plautine ``amasso``, archaic infinitive ``amarier``).
                 Set ``True`` to recover the full exhaustive set — best for NLP
                 consumers (form→lemma coverage) that want every attested form.
+                Within a cell, non-alternate forms are always listed first.
+            attested: Optional surface form seen in a text. When given, only
+                the entries of *lemma* that generate it are used — this picks
+                one homograph (``pario`` "bear" vs "settle a debt") by its
+                attested form. Matching is case-, i/j- and u/v-insensitive. If
+                no entry generates it, all entries are used.
 
         Returns:
             List of Form dataclass instances, one per inflected form.
@@ -562,17 +611,94 @@ class Generator:
         entries = self.lookup(lemma)
         if pos:
             entries = [e for e in entries if e["pos"] == pos]
+        if attested is not None:
+            target = normalize_latin(attested)
+            hits = [
+                e for e in entries
+                if any(
+                    normalize_latin(f.form) == target
+                    for f in self._generate_entries([e], lemma)
+                )
+            ]
+            if hits:
+                entries = hits
+        return self._finish(
+            self._generate_entries(entries, lemma), sort, include_variants,
+        )
 
+    def generate_entry(
+        self,
+        entry: dict,
+        lemma: str,
+        *,
+        sort: str = "ud",
+        include_variants: bool = False,
+    ) -> list[Form]:
+        """Generate the forms of one DICTLINE *entry* (from :meth:`lookup`).
+
+        Use this to keep homographs apart — :meth:`generate` merges every entry
+        of a lemma. Output is post-processed exactly as in :meth:`generate`
+        (UNIQUES attached, ``alternate`` filtering, ``sort``). An entry's
+        ``alternate`` status is judged against the lemma's other entries, so a
+        rare duplicate entry (``eo`` V 1 1) still yields only alternates.
+        """
+        if sort not in ("ud", "paradigm"):
+            raise ValueError(f"sort must be 'ud' or 'paradigm', got {sort!r}")
+        return self._finish(
+            self._generate_entries([entry], lemma), sort, include_variants,
+        )
+
+    def _shadowed_entry_ids(self, lemma: str) -> set[int]:
+        """Ids of *lemma*'s entries that duplicate a more frequent sibling.
+
+        An entry is shadowed when it is period-specific (``age`` not ``X``) and
+        a sibling of the same POS with the same first sense (meaning text up to
+        the first ``;``) has a higher frequency code: WW's medieval ``eo`` V 1 1 (freq F, age F → ``eat``, ``eare``)
+        behind the classical V 6 1 (freq A), or archaic ``arfuit`` beside
+        ``adfuit``. All forms of a shadowed entry are alternates.
+        """
+        entries = self._lemma_index.get(normalize_latin(lemma), [])
+        out: set[int] = set()
+        for e in entries:
+            if e.get("age", "X") == "X":
+                continue
+            sense = _first_sense(e)
+            if any(
+                s is not e
+                and s["pos"] == e["pos"]
+                and _first_sense(s) == sense
+                and _freq_rank(s) < _freq_rank(e)
+                for s in entries
+            ):
+                out.add(e["id"])
+        return out
+
+    def _generate_entries(self, entries: list[dict], lemma: str) -> list[Form]:
+        """Forms of *entries* (plus their UNIQUES), deduplicated by (form, feats).
+
+        A duplicate that is canonical in any entry is canonical: the merged form
+        keeps ``alternate=False`` if any contributing entry produced it clean.
+        """
+        shadowed = self._shadowed_entry_ids(lemma)
         all_forms: list[Form] = []
-        seen: set[tuple[str, str]] = set()
+        index: dict[tuple[str, str], Form] = {}
+
+        def add(f: Form) -> None:
+            key = (f.form, f.feats)
+            prev = index.get(key)
+            if prev is None:
+                index[key] = f
+                all_forms.append(f)
+            elif prev.alternate and not f.alternate:
+                prev.alternate = False
+
         for entry in entries:
             for f in self._generate_entry(entry, lemma):
                 if not f.form:  # drop empty-surface forms (indeclinables)
                     continue
-                key = (f.form, f.feats)
-                if key not in seen:
-                    seen.add(key)
-                    all_forms.append(f)
+                if entry["id"] in shadowed:
+                    f.alternate = True
+                add(f)
 
         # Add matching UNIQUES (irregular forms sharing POS + decl class)
         # Track which class keys to search plus the entry for UPOS resolution
@@ -603,12 +729,7 @@ class Generator:
                 feats = _build_feats(u, u["pos"])
                 if not u["form"]:
                     continue
-                key = (u["form"], feats)
-                if key not in seen:
-                    seen.add(key)
-                    all_forms.append(Form(
-                        form=u["form"], lemma=lemma, upos=upos, feats=feats,
-                    ))
+                add(Form(form=u["form"], lemma=lemma, upos=upos, feats=feats))
 
         # Attach UNIQUES bound to this lemma's entries by resolved source id,
         # regardless of their declared class. Covers cross-class-labelled
@@ -619,35 +740,24 @@ class Generator:
                 if not u["form"]:
                     continue
                 feats = _build_feats(u, u["pos"])
-                key = (u["form"], feats)
-                if key not in seen:
-                    seen.add(key)
-                    all_forms.append(Form(
-                        form=u["form"], lemma=lemma, upos=_ud_pos(entry),
-                        feats=feats,
-                    ))
+                add(Form(
+                    form=u["form"], lemma=lemma, upos=_ud_pos(entry),
+                    feats=feats,
+                ))
 
-        all_forms = _drop_fake_comparatives(all_forms)
-        if not include_variants:
-            # Filter alternates only for NON-verb forms, where the ``alternate``
-            # flag is reliable (nominal archaisms like ``puellabus``, frequency
-            # siblings like ``regium``, proper-sense caps like ``Deus``). The
-            # verb-alternate discriminator (``is_verb_form_alternate``) currently
-            # over-flags the STANDARD forms of irregular verbs — ``esse``,
-            # ``posse``, the whole present system of ``eo``/``edo``,
-            # ``fers``/``fert`` — so filtering verb alternates by default would
-            # drop core paradigm forms of the most common Latin verbs. Verb
-            # forms therefore stay exhaustive by default until that discriminator
-            # is trustworthy (tracked follow-up); ``include_variants`` is moot
-            # for them. Their ``alternate`` metadata is still exposed for
-            # consumers that opt into it.
-            all_forms = [
-                f for f in all_forms
-                if not f.alternate or f.upos in ("VERB", "AUX")
-            ]
-        if sort == "paradigm":
-            all_forms.sort(key=_paradigm_sort_key)
         return all_forms
+
+    @staticmethod
+    def _finish(
+        forms: list[Form], sort: str, include_variants: bool,
+    ) -> list[Form]:
+        """Shared post-processing: drop fake comparatives, filter, sort."""
+        forms = _drop_fake_comparatives(forms)
+        if not include_variants:
+            forms = [f for f in forms if not f.alternate]
+        if sort == "paradigm":
+            forms.sort(key=_paradigm_sort_key)
+        return _clean_first(forms)
 
     def _generate_entry(self, entry: dict, lemma: str) -> list[Form]:
         """Generate all forms for a single DICTLINE entry.
@@ -670,19 +780,14 @@ class Generator:
         }
 
         if pos == "V":
-            # Reconstruct the entry's canonical stems once, to flag forms that
-            # belong to a parallel/syncopated paradigm (amasso) as alternates.
-            pp = [stems[i] for i in (1, 2, 3, 4) if stems[i] and stems[i] != "zzz"]
-            pres_stem, perf_stem, conj, has_ppp, sup_stem = verb_stems(lemma, pp)
-            # 3rd-io verbs (capio): decl_which 3 but the present stem ends -i;
-            # true 4th conj (audio) is decl_var 4. Present-system ending
-            # validation is skipped for 3rd-io (they build some present forms
-            # on the consonant stem, e.g. canonical `capere`).
-            third_io = (
-                entry.get("decl_which") == 3
-                and entry.get("decl_var") != 4
-                and pres_stem.endswith("i")
+            # Reconstruct the entry's canonical stems once, from its WW class,
+            # to flag wrong-stem and wrong-ending forms as alternates.
+            pres_stem, perf_stem, conj, has_ppp, sup_stem, third_io = (
+                entry_verb_stems(entry)
             )
+            # Class 8 is WW's parallel sigmatic paradigm (amasso, capso): all
+            # of its forms are alternates.
+            sigmatic = entry.get("decl_which") == SIGMATIC_CLASS
             # Class-specific V rules + generic V 0.0
             for rule in self._matching_rules(entry):
                 stem = stems.get(rule["stem_key"], "")
@@ -691,7 +796,7 @@ class Generator:
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, "V", entry)
-                alt = is_verb_form_alternate(
+                alt = sigmatic or is_verb_form_alternate(
                     surface, rule, pres_stem, perf_stem, conj, third_io
                 )
                 forms.append(Form(
@@ -707,7 +812,7 @@ class Generator:
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, "VPAR", entry)
-                alt = is_participle_alternate(
+                alt = sigmatic or is_participle_alternate(
                     surface, rule, pres_stem, sup_stem, conj, has_ppp
                 )
                 forms.append(Form(
@@ -723,7 +828,10 @@ class Generator:
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, "SUPINE", entry)
-                forms.append(Form(form=surface, lemma=lemma, upos=upos, feats=feats))
+                forms.append(Form(
+                    form=surface, lemma=lemma, upos=upos, feats=feats,
+                    alternate=sigmatic,
+                ))
         else:
             # Non-verb POS: apply class-specific + generic rules
             allow_locative = self._entry_allows_locative(entry)
@@ -767,6 +875,17 @@ class Generator:
                     slot = (rule.get("case_val"), rule.get("number"), rule["stem_key"])
                     if slot in covered_slots:
                         alternate = True
+                # (c) -ius/-ium genitive singular (N 2 4, N 2 5): WW tags the
+                #     contracted -i and the full -ii by period, which leaves
+                #     ``consilium`` with no standard genitive at all. One spelling
+                #     is canonical, matching the citation form (``filius, filii``).
+                if (
+                    pos == "N"
+                    and (entry.get("decl_which"), entry.get("decl_var")) in _IUS_NOUN_CLASSES
+                    and rule.get("case_val") == "GEN"
+                    and rule.get("number") == "S"
+                ):
+                    alternate = rule.get("ending", "") != _IUS_GENITIVE_ENDING
                 # Suppress rules whose gender conflicts with a noun's inherent
                 # gender — e.g. common-gender ``-es`` plural rules on neuter
                 # ``carmen`` would otherwise emit a spurious ``carmines``.
@@ -783,7 +902,7 @@ class Generator:
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, pos, entry)
-                # (c) proper-noun-sense artefact: a capitalized surface under a
+                # (d) proper-noun-sense artefact: a capitalized surface under a
                 #     lowercase (common-noun) lemma. WW stores ``deus`` as a
                 #     single capitalized entry (``De``→``Deus``) that conflates
                 #     the Christian-God proper sense with the common "god". For

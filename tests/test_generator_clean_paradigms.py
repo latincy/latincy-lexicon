@@ -1,0 +1,160 @@
+"""Clean-paradigm regressions from the 2026-10-28 latincy-learn bug report.
+
+A. verb alternates filtered by ``include_variants=False``; the discriminator no
+   longer over-flags irregular / misdetected-conjugation verbs; clean forms
+   listed first within a cell.
+B. -ius/-ium genitive singular: one canonical spelling, matching
+   ``format_principal_parts``.
+C. eo's medieval V 1 1 duplicate entry yields only alternates.
+D. public ``build_generator`` / ``Generator.generate_entry`` / ``attested=``.
+
+Uses the bundled data (``build_generator``), not a prebuilt analyzer.json.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from latincy_lexicon import build_generator, build_lexicon, format_principal_parts
+
+
+@pytest.fixture(scope="module")
+def gen():
+    return build_generator(use_cache=False)
+
+
+def _cell(gen, lemma, pos=None, include_variants=False, **want):
+    return [
+        (f.form, f.alternate)
+        for f in gen.generate(lemma, pos=pos, include_variants=include_variants)
+        if all(f"{k}={v}" in f.feats.split("|") for k, v in want.items())
+    ]
+
+
+PERF3 = dict(Tense="Past", Person="3", Mood="Ind", Voice="Act", VerbForm="Fin")
+PRES = dict(Tense="Pres", Mood="Ind", Voice="Act", VerbForm="Fin")
+
+
+# --- A ---------------------------------------------------------------------
+
+def test_sigmatic_perfects_filtered_by_default(gen):
+    assert _cell(gen, "servo", "V", Number="Sing", **PERF3) == [("servavit", False)]
+    assert _cell(gen, "amo", "V", Number="Sing", **PERF3) == [("amavit", False)]
+    assert not [f for f in gen.generate("servo", pos="V") if f.alternate]
+
+
+def test_clean_form_listed_before_alternate(gen):
+    for sort in ("ud", "paradigm"):
+        forms = gen.generate("servo", pos="V", include_variants=True, sort=sort)
+        cells: dict[str, list] = {}
+        for f in forms:
+            cells.setdefault(f.feats, []).append(f)
+        for fs in cells.values():
+            if any(not f.alternate for f in fs):
+                assert not fs[0].alternate, [f.form for f in fs]
+                flags = [f.alternate for f in fs]
+                assert flags == sorted(flags)
+
+
+def test_capio_sigmatic_class_is_alternate(gen):
+    forms = gen.generate("capio", pos="V", include_variants=True)
+    capso = [f for f in forms if f.form == "capso"]
+    assert capso and all(f.alternate for f in capso)
+    assert _cell(gen, "capio", "V", Number="Sing", **{**PERF3, "Person": "1"}) == [
+        ("cepi", False)
+    ]
+
+
+@pytest.mark.parametrize("lemma,expected", [
+    ("sum", ["sum", "es", "est", "sumus", "estis", "sunt"]),
+    ("possum", ["possum", "potes", "potest", "possumus", "potestis", "possunt"]),
+    ("eo", ["eo", "is", "it", "imus", "itis", "eunt"]),
+    ("fero", ["fero", "fers", "fert", "ferimus", "fertis", "ferunt"]),
+    ("nolo", ["nolo", "nolumus", "nolunt"]),
+])
+def test_irregular_present_is_clean(gen, lemma, expected):
+    got = {f for f, alt in _cell(gen, lemma, "V", **PRES) if not alt}
+    assert set(expected) <= got
+
+
+@pytest.mark.parametrize("lemma,inf", [
+    ("sum", "esse"), ("possum", "posse"), ("volo", "velle"), ("nolo", "nolle"),
+    ("malo", "malle"), ("fero", "ferre"), ("eo", "ire"),
+])
+def test_irregular_infinitive_is_clean(gen, lemma, inf):
+    infs = _cell(gen, lemma, "V", VerbForm="Inf", Tense="Pres", Voice="Act")
+    assert (inf, False) in infs
+
+
+@pytest.mark.parametrize("lemma,forms", [
+    # 1st-conj verbs the headword heuristic read as 2nd/4th/3rd conjugation.
+    ("creo", ["creo", "creas", "creat"]),
+    ("nuntio", ["nuntio", "nuntias", "nuntiat"]),
+    ("do", ["do", "das", "dat"]),
+    ("sto", ["sto", "stas", "stat"]),
+])
+def test_first_conjugation_by_class(gen, lemma, forms):
+    got = {f for f, alt in _cell(gen, lemma, "V", **PRES) if not alt}
+    assert set(forms) <= got
+
+
+def test_edo_put_forth_is_third_conjugation(gen):
+    """OVR-006: edo "put forth" is V 3 1 (edebat), not V 1 1 (edabat)."""
+    imp3 = {f for f, _ in _cell(gen, "edo", "V", include_variants=True,
+                                Tense="Imp", Mood="Ind", Voice="Act",
+                                Person="3", Number="Sing")}
+    assert "edebat" in imp3
+    assert "edabat" not in imp3
+
+
+# --- B ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("lemma,gen_sg", [
+    ("filius", "filii"), ("Claudius", "Claudii"),
+    ("ingenium", "ingenii"), ("consilium", "consilii"),
+])
+def test_ius_genitive_matches_principal_parts(gen, lemma, gen_sg):
+    clean = _cell(gen, lemma, "N", Case="Gen", Number="Sing")
+    assert clean == [(gen_sg, False)]
+    lex = build_lexicon(use_cache=False)
+    cits = {format_principal_parts(e) for e in lex[lemma.lower()] if e["pos"] == "N"}
+    assert any(c.split(", ")[1] == gen_sg for c in cits if c)
+
+
+def test_ius_contracted_genitive_kept_as_alternate(gen):
+    allf = _cell(gen, "filius", "N", include_variants=True, Case="Gen", Number="Sing")
+    assert allf == [("filii", False), ("fili", True)]
+    # the vocative fili is unaffected
+    assert ("fili", False) in _cell(gen, "filius", "N", Case="Voc", Number="Sing")
+
+
+# --- C ---------------------------------------------------------------------
+
+def test_eo_medieval_duplicate_entry_is_alternate(gen):
+    assert _cell(gen, "eo", "V", include_variants=True,
+                 Number="Sing", Person="3", **PRES) == [("it", False), ("eat", True)]
+    clean = {f.form for f in gen.generate("eo", pos="V")}
+    assert {"it", "ire", "ivit"} <= clean
+    assert not {"eare", "evit"} & clean  # (eat survives: real pres. subjunctive)
+
+
+# --- D ---------------------------------------------------------------------
+
+def test_generate_entry_keeps_homographs_apart(gen):
+    entries = [e for e in gen.lookup("pario") if e["pos"] == "V"]
+    by_class = {
+        (e["decl_which"], e["decl_var"]): {f.form for f in gen.generate_entry(e, "pario")}
+        for e in entries
+    }
+    assert "peperit" in by_class[(3, 1)] and "pariabit" not in by_class[(3, 1)]
+    assert "pariabit" in by_class[(1, 1)] and "peperit" not in by_class[(1, 1)]
+
+
+def test_generate_attested_selects_entry(gen):
+    bear = {f.form for f in gen.generate("pario", pos="V", attested="peperit")}
+    debt = {f.form for f in gen.generate("pario", pos="V", attested="pariabit")}
+    assert "pariet" in bear and "pariabit" not in bear
+    assert "pariabit" in debt and "peperit" not in debt
+    # no entry generates it → all entries
+    merged = {f.form for f in gen.generate("pario", pos="V", attested="xyz")}
+    assert {"pariet", "pariabit"} <= merged

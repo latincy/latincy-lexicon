@@ -4,6 +4,7 @@ __version__ = "0.13.1"
 
 from latincy_lexicon.build import (  # noqa: F401
     build_analyzer,
+    build_generator,
     build_lexicon,
     build_lexicon_and_analyzer,
     load_senses,

@@ -843,15 +843,15 @@ class TestSpacyComponent:
 
     def test_paradigm_dict_exposes_alternate(self):
         """token._.paradigm dicts carry the alternate flag so consumers can
-        build a clean paradigm without re-deriving it."""
+        build a clean paradigm without re-deriving it; the default (clean)
+        component drops verb alternates such as Plautine amasso."""
         doc = self.nlp.make_doc("amo")
         doc[0].lemma_ = "amo"
         doc[0].pos_ = "VERB"
         doc = self.nlp.get_pipe("paradigm_generator")(doc)
         paradigm = doc[0]._.paradigm
         assert all("alternate" in f for f in paradigm)
-        amasso = [f for f in paradigm if f["form"] == "amasso"]
-        assert amasso and all(f["alternate"] for f in amasso)
+        assert not [f for f in paradigm if f["form"] == "amasso"]
         amo = [f for f in paradigm if f["form"] == "amo"]
         assert amo and all(not f["alternate"] for f in amo)
 
@@ -947,7 +947,7 @@ class TestCanonicalAlternates:
     def test_sigmatic_perfect_forms_are_alternate(self):
         """Plautine sigmatic forms (amass- stem) are flagged alternate."""
         for surface in ("amasso", "amassim", "amasseram", "amassem"):
-            fs = self.gen.generate("amo")
+            fs = self.gen.generate("amo", include_variants=True)
             hits = [f for f in fs if f.form == surface]
             assert hits, f"{surface} should be generated"
             assert all(f.alternate for f in hits), (
@@ -973,7 +973,8 @@ class TestCanonicalAlternates:
 
     def test_archaic_infinitive_is_alternate(self):
         """amarier (archaic Pres Pass inf) is alternate; amari is not."""
-        arier = [f for f in self.gen.generate("amo") if f.form == "amarier"]
+        arier = [f for f in self.gen.generate("amo", include_variants=True)
+                 if f.form == "amarier"]
         ari = [f for f in self.gen.generate("amo")
                if f.form == "amari" and "VerbForm=Inf" in f.feats]
         assert arier and all(f.alternate for f in arier)
@@ -992,7 +993,7 @@ class TestCanonicalAlternates:
         """A5: sum has no perfect passive participle; futus/futa/futum (the
         library mechanically declining the supine stem) are alternates, but
         the real future participle futurus stays canonical."""
-        forms = self.gen.generate("sum")
+        forms = self.gen.generate("sum", include_variants=True)
         futus = [f for f in forms if f.form == "futus"]
         futurus = [f for f in forms if f.form == "futurus"]
         assert futus and all(f.alternate for f in futus), "futus (fake PPP) should be alternate"
@@ -1129,7 +1130,7 @@ class TestWikipediaParadigm:
     def test_a2b_wrong_stem_present_artefact_is_alternate(self):
         """audio's imperfect artefact audbam (wrong stem+ending for audiebam)
         is flagged; the canonical audiebam and present forms are not."""
-        forms = self.gen.generate("audio")
+        forms = self.gen.generate("audio", include_variants=True)
         audbam = [f for f in forms if f.form == "audbam"]
         assert audbam and all(f.alternate for f in audbam), "audbam should be alternate"
         for surface in ("audiebam", "audio", "audis", "audiunt", "audire"):
