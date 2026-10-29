@@ -7,7 +7,7 @@ authors:
   - family-names: Burns
     given-names: Patrick J.
 license: MIT
-version: "0.13.1"
+version: "0.14.0"
 date-released: "2026-10-05"
 repository-code: "https://github.com/latincy/latincy-lexicon"
 references:
