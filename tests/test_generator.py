@@ -1133,9 +1133,12 @@ class TestWikipediaParadigm:
         forms = self.gen.generate("audio", include_variants=True)
         audbam = [f for f in forms if f.form == "audbam"]
         assert audbam and all(f.alternate for f in audbam), "audbam should be alternate"
-        for surface in ("audiebam", "audio", "audis", "audiunt", "audire"):
+        for surface in ("audiebam", "audio", "audis", "audiunt"):
             hits = [f for f in forms if f.form == surface]
             assert hits and all(not f.alternate for f in hits), f"{surface} canonical"
+        # the infinitive; 2sg passive audire is an alternate beside audiris
+        inf = [f for f in forms if f.form == "audire" and "VerbForm=Inf" in f.feats]
+        assert inf and all(not f.alternate for f in inf), "audire (inf.) canonical"
 
     def test_a2b_third_io_present_forms_canonical(self):
         """3rd-io capio builds present forms on both stems; none of its

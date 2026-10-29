@@ -190,6 +190,20 @@ def _ud_pos(entry: dict) -> str:
 #: (``fili``) and a full (``filii``) spelling.
 _IUS_NOUN_CLASSES = {(2, 4), (2, 5)}
 
+#: Verb classes whose participle table is keyed to the variant (VPAR W V rather
+#: than VPAR W 0): eo and its compounds (6 1), volo/nolo/malo (6 2), inquam
+#: (7 2). Class 5 is left out: its VPAR 5 1 rules build sum-compound
+#: participles on stem2 (``abens``, ``prodens``), while WW lists the real ones
+#: (``absens``, ``praesens``, ``potens``) as separate ADJ entries.
+_VPAR_VARIANT_CLASSES = {6, 7}
+
+#: Rule fields that name a verb or participle paradigm cell.
+_VERB_CELL_FIELDS = ("tense", "voice", "mood", "person", "number", "case_val", "gender")
+
+
+def _verb_cell(rule: dict) -> tuple:
+    return tuple(rule.get(k) for k in _VERB_CELL_FIELDS)
+
 #: Ending (on stem2, which already ends -i) of the canonical -ius/-ium genitive
 #: singular: ``"i"`` gives ``filii``/``consilii``, the spelling
 #: ``format_principal_parts`` cites; ``""`` would give contracted ``fili``.
@@ -788,15 +802,33 @@ class Generator:
             # Class 8 is WW's parallel sigmatic paradigm (amasso, capso): all
             # of its forms are alternates.
             sigmatic = entry.get("decl_which") == SIGMATIC_CLASS
+            v_rules = self._matching_rules(entry)
+            vpar_rules = self._matching_vpar_rules(entry)
+            # A period-specific or less frequent rule (age != 'X' or
+            # freq != 'A') is an alternate when its cell also has a standard
+            # rule: fio ``fiere`` (age B, freq C) beside ``fieri``, eo
+            # ``ientis`` (age E) beside ``euntis``. Unlike nominals, age alone
+            # does not flag: WW codes the 3rd-conj gerundive ``-endus`` D and
+            # ``-undus`` B, with no standard rule beside them.
+            covered_cells = {
+                _verb_cell(r) for r in (*v_rules, *vpar_rules)
+                if r.get("freq") == "A" and r.get("age", "X") == "X"
+            }
+
+            def by_codes(rule: dict) -> bool:
+                return (
+                    rule.get("age", "X") != "X" or rule.get("freq") != "A"
+                ) and _verb_cell(rule) in covered_cells
+
             # Class-specific V rules + generic V 0.0
-            for rule in self._matching_rules(entry):
+            for rule in v_rules:
                 stem = stems.get(rule["stem_key"], "")
                 if stem is None or stem == "zzz":
                     continue
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, "V", entry)
-                alt = sigmatic or is_verb_form_alternate(
+                alt = sigmatic or by_codes(rule) or is_verb_form_alternate(
                     surface, rule, pres_stem, perf_stem, conj, third_io
                 )
                 forms.append(Form(
@@ -805,14 +837,14 @@ class Generator:
                 ))
 
             # VPAR rules (participles)
-            for rule in self._matching_vpar_rules(entry):
+            for rule in vpar_rules:
                 stem = stems.get(rule["stem_key"], "")
                 if stem is None or stem == "zzz":
                     continue
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, "VPAR", entry)
-                alt = sigmatic or is_participle_alternate(
+                alt = sigmatic or by_codes(rule) or is_participle_alternate(
                     surface, rule, pres_stem, sup_stem, conj, has_ppp
                 )
                 forms.append(Form(
@@ -979,13 +1011,19 @@ class Generator:
     def _matching_vpar_rules(self, entry: dict) -> list[dict]:
         """Return VPAR (participle) rules matching a verb entry.
 
-        For a verb with decl_which=W:
+        For a verb with decl_which=W, decl_var=V:
         - Class-specific: (VPAR, W, 0) — present active participle
+        - Variant-specific: (VPAR, W, V) — the irregular classes keep their
+          present participle and gerundive here (eo ``iens, euntis``, volo
+          ``volens``, possum ``potens``)
         - Generic: (VPAR, 0, 0) — PPP and future participles (stem4)
         """
         dw = entry["decl_which"]
+        dv = entry.get("decl_var", 0)
 
         rules = list(self._rules.get(("VPAR", dw, 0), []))
+        if dv and dw in _VPAR_VARIANT_CLASSES:
+            rules.extend(self._rules.get(("VPAR", dw, dv), []))
         if dw != 0:
             rules.extend(self._rules.get(("VPAR", 0, 0), []))
         return rules

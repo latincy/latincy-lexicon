@@ -158,3 +158,48 @@ def test_generate_attested_selects_entry(gen):
     # no entry generates it → all entries
     merged = {f.form for f in gen.generate("pario", pos="V", attested="xyz")}
     assert {"pariet", "pariabit"} <= merged
+
+
+# --- irregular participles; cell-level WW age/freq codes ---------------------
+
+PPL = dict(VerbForm="Part", Tense="Pres", Voice="Act", Number="Sing")
+
+
+@pytest.mark.parametrize("lemma,nom,gen_sg", [
+    ("eo", "iens", "euntis"), ("adeo", "adiens", "adeuntis"), ("volo", "volens", "volentis"),
+])
+def test_variant_class_present_participle(gen, lemma, nom, gen_sg):
+    assert (nom, False) in _cell(gen, lemma, "V", Case="Nom", **PPL)
+    assert (gen_sg, False) in _cell(gen, lemma, "V", Case="Gen", **PPL)
+
+
+def test_eo_gerundive(gen):
+    assert ("eundum", False) in _cell(gen, "eo", "V", Case="Acc", Gender="Neut",
+                                      VerbForm="Part", Tense="Fut", Voice="Pass")
+
+
+def test_eo_late_participle_genitive_is_alternate(gen):
+    # VPAR 6 1 -ientis is coded E D beside the standard -euntis
+    cell = _cell(gen, "eo", "V", include_variants=True, Case="Gen", **PPL)
+    assert cell[0] == ("euntis", False) and ("ientis", True) in cell
+
+
+def test_sum_compounds_get_no_stem2_participle(gen):
+    # VPAR 5 1 would build abens/prodens; WW lists absens etc. as ADJ entries
+    forms = {f.form for f in gen.generate("absum", pos="V", include_variants=True)}
+    assert "abens" not in forms
+
+
+def test_fio_early_infinitive_is_alternate(gen):
+    inf = dict(VerbForm="Inf", Tense="Pres", Voice="Act")
+    assert _cell(gen, "fio", "V", include_variants=True, **inf) == [
+        ("fieri", False), ("fiere", True)]
+
+
+def test_less_frequent_rule_beside_standard_is_alternate(gen):
+    # -antum (freq C) beside -antium; 3pl perfect -ere beside -erunt
+    assert ("amantum", True) in _cell(gen, "amo", "V", include_variants=True,
+                                      Case="Gen", VerbForm="Part", Tense="Pres",
+                                      Number="Plur")
+    cell = _cell(gen, "amo", "V", include_variants=True, Number="Plur", **PERF3)
+    assert cell[0] == ("amaverunt", False) and ("amavere", True) in cell
