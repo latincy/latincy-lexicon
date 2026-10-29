@@ -36,15 +36,30 @@ which was not published separately.
   (previously the first entry's flag won).
 - Within a cell, non-alternate forms come first, for `sort="ud"` and
   `"paradigm"`.
+- A verb or participle rule with WW `age` ≠ X or `freq` ≠ A is an alternate when
+  its cell also has a standard (X, A) rule: `fiere` beside `fieri` (all `-fio`
+  compounds), `ientis` beside `euntis`, gen. pl. `-ntum` beside `-ntium`, 3pl
+  perfect `-ere` beside `-erunt`, 2sg passive `-re` beside `-ris`. Age alone does
+  not flag (WW codes 3rd-conj gerundive `-endus` D, `-undus` B).
 - **-ius/-ium genitive singular (N 2 4, N 2 5): `-ii` is canonical**, matching
   `format_principal_parts` (`filii`, `Claudii`, `consilii`); contracted `fili`
   etc. are alternates. `consilium`, `imperium`, `auxilium` had no clean genitive.
 - Verb cells with no clean form, freq A/B lemmas: 7,373 → 497 (rest: `futus`-type
   PPPs of sum compounds, class-8-only stubs, `eo` present participle). Non-verb:
-  99 → 27.
+  99 → 27. The participle and age/freq changes above take a further 48 cells off
+  (242 → 194 on `generate(pos="V")`; no cell loses its last clean form).
 - Lexicon/analyzer cache key also hashes the override files.
 
 ### Fixed
+- Present participle and gerundive of eo and compounds (`iens, euntis`,
+  `eundus`), volo/nolo/malo (`volens`) and inquam (`inquiens`): WW keys these to
+  the class variant (`VPAR 6 1`, `6 2`, `7 2`), which the generator never read.
+  `eo` previously showed only the alternate `eans`. Class 5 is excluded (`VPAR 5 1`
+  builds `abens`, `prodens`; WW lists `absens`, `potens` as ADJ).
+- L&S `ib.` passage numbers: a parenthetical alternate, a second reference or a
+  span no longer adds URN components (`ib. 3, 5, 2 (al. 4)` → `3:5:2`, was
+  `3:5:2:4`); an upper-case Roman book number is read (`ib. IV, 18` → `4:18`, was
+  `18`). None of the 10,198 `anaphora_fill` URNs from the bundled L&S changes.
 - `edo` "put forth" was coded V 1 1 in DICTLINE (`edabat`, `edare`). OVR-006
   recodes all seven entries to V 3 1 (`edebat`, `edere`). Citation unchanged.
 
