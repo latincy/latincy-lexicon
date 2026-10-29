@@ -41,6 +41,21 @@ _NUM = re.compile(r"\d+")
 ANAPHORA = {"id", "ib", "ibid", "idem"}
 _ANAPHORA_LEAD = re.compile(r"^(id|ib|ibid|idem)\.", re.I)
 _IBID = re.compile(r"\bib(?:id)?\.", re.I)
+_PAREN = re.compile(r"\([^)]*\)")
+# A reference tail ends where a second reference or a span begins: ``;``,
+# ``al.``/``sq.``/``sqq.``/``seq.``, or ``and``.
+_REF_END = re.compile(r";|\b(?:al|sqq?|seq)\b|\band\b")
+_RANGE = re.compile(r"(\d+)\s*[-–]\s*\d+")
+_ROMAN = re.compile(r"\b[IVXLC]+\b")
+_ROMAN_VAL = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+
+
+def _roman_to_int(numeral: str) -> int:
+    total = 0
+    for ch, nxt in zip(numeral, numeral[1:] + " "):
+        v = _ROMAN_VAL[ch]
+        total += -v if _ROMAN_VAL.get(nxt, 0) > v else v
+    return total
 
 
 def sense_depth(n: str, level_attr: int) -> int:
@@ -204,7 +219,17 @@ def _passage_from_ref(text: str) -> list[str]:
 
     ``ib. 2, 10, 3`` → ``['2', '10', '3']``. Pliny-style ``6, 22, 24, § 84`` →
     ``['6', '84']``: Perseus cites the *Natural History* by book + ``§`` section, so
-    the chapter numbers between are dropped."""
+    the chapter numbers between are dropped. Only the first reference counts:
+    a parenthetical alternate (``3, 5, 2 (al. 4)``), a following reference
+    (``2, 4; 3, 1``), or a span (``14 sq.``, ``10-12``) adds no components; an
+    upper-case Roman book number (``IV, 18``) becomes ``4``. A reference wholly
+    in parentheses (``id. ib. (Trag. v. 11 ib.)``) is read inside them."""
+    outside = _PAREN.sub(" ", text)
+    if _NUM.search(outside):
+        text = outside
+    text = _REF_END.split(text, maxsplit=1)[0]
+    text = _RANGE.sub(r"\1", text)
+    text = _ROMAN.sub(lambda m: str(_roman_to_int(m.group())), text)
     if "§" in text:
         head, _, sect = text.partition("§")
         a, b = _NUM.findall(head), _NUM.findall(sect)

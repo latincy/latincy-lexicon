@@ -10,7 +10,10 @@ against the REAL narro entry fixture and the real TEI (pater depth regression).
 import re
 from pathlib import Path
 
+import pytest
+
 from latincy_lexicon.parsers.lewis_short_senses import (
+    _passage_from_ref,
     is_construction,
     lila_entry_iri,
     parse_entry,
@@ -312,3 +315,21 @@ def test_real_pater_sense_tree_has_no_orphans():
         senses = parse_entry(block, "pater")
         orphans = sense_tree_orphans([s["level"] for s in senses])
         assert not orphans, f"orphaned senses (depth bug) in pater: {orphans}"
+
+
+@pytest.mark.parametrize("tail,expected", [
+    ("ib. 2, 10, 3", ["2", "10", "3"]),
+    ("ib. 6, 22, 24, § 84", ["6", "84"]),
+    ("ib. 3, 5, 2 (al. 4)", ["3", "5", "2"]),
+    ("id. ib. (Trag. v. 11 ib.)", ["11"]),
+    ("ib. IV, 18", ["4", "18"]),
+    ("ib. XIV, 2", ["14", "2"]),
+    ("ib. v. 523", ["523"]),
+    ("ib. 2, 4; 3, 1", ["2", "4"]),
+    ("ib. 2, 17 al.", ["2", "17"]),
+    ("ib. 3, 305 sq.", ["3", "305"]),
+    ("ib. 10-12", ["10"]),
+    ("ib. 14 and 16", ["14"]),
+])
+def test_passage_from_ref(tail, expected):
+    assert _passage_from_ref(tail) == expected
