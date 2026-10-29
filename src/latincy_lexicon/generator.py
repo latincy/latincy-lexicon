@@ -10,7 +10,7 @@ Data source: the same ``analyzer.json`` that the Analyzer uses.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from latincy_lexicon.align.normalize import normalize_latin
@@ -399,13 +399,17 @@ class Generator:
     def from_json(cls, path: str | Path) -> "Generator":
         """Load generator from analyzer.json."""
         with open(path) as f:
-            data = json.load(f)
-        headwords = {int(k): v for k, v in data["headwords"].items()}
+            return cls.from_payload(json.load(f))
+
+    @classmethod
+    def from_payload(cls, data: dict) -> "Generator":
+        """Build from an analyzer payload (``analyzer.json`` content, or the
+        in-memory payload :func:`~latincy_lexicon.build.build_generator` uses)."""
         return cls(
             entries=data["entries"],
             inflections=data["inflections"],
             uniques=data["uniques"],
-            headwords=headwords,
+            headwords={int(k): v for k, v in data["headwords"].items()},
         )
 
     # Manual overrides for UNIQUE forms where prefix-based resolution
@@ -614,7 +618,8 @@ class Generator:
                 the entries of *lemma* that generate it are used — this picks
                 one homograph (``pario`` "bear" vs "settle a debt") by its
                 attested form. Matching is case-, i/j- and u/v-insensitive. If
-                no entry generates it, all entries are used.
+                no entry generates it as a clean form (an alternate such as
+                ``capso`` belongs to the whole lemma), all entries are used.
 
         Returns:
             List of Form dataclass instances, one per inflected form.
@@ -625,19 +630,30 @@ class Generator:
         entries = self.lookup(lemma)
         if pos:
             entries = [e for e in entries if e["pos"] == pos]
+        cache: dict[int, list[Form]] = {}
         if attested is not None:
             target = normalize_latin(attested)
             hits = [
                 e for e in entries
                 if any(
-                    normalize_latin(f.form) == target
-                    for f in self._generate_entries([e], lemma)
+                    normalize_latin(f.form) == target and not f.alternate
+                    for f in self._generate_entries([e], lemma, cache)
                 )
             ]
+            # An entry stands for its lexeme: keep the same-sense siblings it
+            # duplicates or is duplicated by (adsto's archaic entry, which alone
+            # supplies adstaturus, with the classical one).
             if hits:
-                entries = hits
+                entries = [
+                    e for e in entries
+                    if any(
+                        e is h or (e["pos"] == h["pos"]
+                                   and _first_sense(e) == _first_sense(h))
+                        for h in hits
+                    )
+                ]
         return self._finish(
-            self._generate_entries(entries, lemma), sort, include_variants,
+            self._generate_entries(entries, lemma, cache), sort, include_variants,
         )
 
     def generate_entry(
@@ -667,32 +683,58 @@ class Generator:
 
         An entry is shadowed when it is period-specific (``age`` not ``X``) and
         a sibling of the same POS with the same first sense (meaning text up to
-        the first ``;``) has a higher frequency code: WW's medieval ``eo`` V 1 1 (freq F, age F → ``eat``, ``eare``)
-        behind the classical V 6 1 (freq A), or archaic ``arfuit`` beside
-        ``adfuit``. All forms of a shadowed entry are alternates.
+        the first ``;``) has a higher frequency code: WW's medieval ``eo`` V 1 1
+        (freq F, age F → ``eat``, ``eare``) behind the classical V 6 1 (freq A),
+        or archaic ``arfuit`` beside ``adfuit``. Returns ``{id: shadowing
+        siblings}``; a shadowed entry's form is an alternate in the cells those
+        siblings fill (see :meth:`_generate_entries`).
         """
         entries = self._lemma_index.get(normalize_latin(lemma), [])
-        out: set[int] = set()
+        out: dict[int, list[dict]] = {}
         for e in entries:
             if e.get("age", "X") == "X":
                 continue
             sense = _first_sense(e)
-            if any(
-                s is not e
+            over = [
+                s for s in entries
+                if s is not e
                 and s["pos"] == e["pos"]
                 and _first_sense(s) == sense
                 and _freq_rank(s) < _freq_rank(e)
-                for s in entries
-            ):
-                out.add(e["id"])
+            ]
+            if over:
+                out[e["id"]] = over
         return out
 
-    def _generate_entries(self, entries: list[dict], lemma: str) -> list[Form]:
+    def _entry_forms(
+        self, entry: dict, lemma: str, cache: dict[int, list[Form]],
+    ) -> list[Form]:
+        """Non-empty forms of *entry*, memoized in *cache* by entry id."""
+        forms = cache.get(entry["id"])
+        if forms is None:
+            forms = cache[entry["id"]] = [
+                f for f in self._generate_entry(entry, lemma)
+                if f.form  # drop empty-surface forms (indeclinables)
+            ]
+        return forms
+
+    def _generate_entries(
+        self,
+        entries: list[dict],
+        lemma: str,
+        cache: dict[int, list[Form]] | None = None,
+    ) -> list[Form]:
         """Forms of *entries* (plus their UNIQUES), deduplicated by (form, feats).
 
         A duplicate that is canonical in any entry is canonical: the merged form
         keeps ``alternate=False`` if any contributing entry produced it clean.
+        A shadowed entry's form is an alternate where a shadowing sibling has a
+        clean form for the same cell; cells only it fills stay as generated
+        (``adsto``'s archaic entry supplies ``adstaturus``, the classical one
+        has no supine stem). *cache* memoizes per-entry forms across calls.
         """
+        if cache is None:
+            cache = {}
         shadowed = self._shadowed_entry_ids(lemma)
         all_forms: list[Form] = []
         index: dict[tuple[str, str], Form] = {}
@@ -707,12 +749,15 @@ class Generator:
                 prev.alternate = False
 
         for entry in entries:
-            for f in self._generate_entry(entry, lemma):
-                if not f.form:  # drop empty-surface forms (indeclinables)
-                    continue
-                if entry["id"] in shadowed:
-                    f.alternate = True
-                add(f)
+            over = shadowed.get(entry["id"])
+            filled = {
+                f.feats
+                for s in over or ()
+                for f in self._entry_forms(s, lemma, cache)
+                if not f.alternate
+            }
+            for f in self._entry_forms(entry, lemma, cache):
+                add(replace(f, alternate=f.alternate or f.feats in filled))
 
         # Add matching UNIQUES (irregular forms sharing POS + decl class)
         # Track which class keys to search plus the entry for UPOS resolution
@@ -929,7 +974,11 @@ class Generator:
                 ):
                     continue
                 stem = stems.get(rule["stem_key"], "")
-                if stem is None or stem == "zzz":
+                # An empty stem is a missing one here (no comparative or
+                # superlative for ``abactus``, no ordinal for ``ambo``): only
+                # adjective and numeral stems are ever empty, and every form
+                # built on one is a bare ending (``or``, ``mus``).
+                if not stem or stem == "zzz":
                     continue
                 ending = rule.get("ending", "")
                 surface = stem + ending

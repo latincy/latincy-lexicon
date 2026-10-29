@@ -17,8 +17,6 @@ the latincy-lexicon-site presentation layer so the library — not each consumer
 
 from __future__ import annotations
 
-from latincy_lexicon.principal_parts import _detect_conj
-
 # WW field codes → the UD-ish space the discriminators work in.
 _TENSE = {
     "PRES": "Pres", "IMPF": "Imp", "FUT": "Fut",
@@ -40,36 +38,6 @@ _FUT_IND_PREFIX = {1: "ab", 2: "eb"}
 # Stem reconstruction
 # ---------------------------------------------------------------------------
 
-def verb_stems(
-    headword: str, stems: list[str]
-) -> tuple[str, str, int | None, bool, str]:
-    """Return ``(present_stem, perfect_stem, conj, has_real_ppp, supine_stem)``.
-
-    ``headword`` is the citation form (used to detect conjugation) and ``stems``
-    the cleaned principal-part list (no empties or ``zzz``).
-
-    Whitaker's stem layout varies. 1st-conj entries are ``[pres, pres, perf]``
-    (``amo`` → ``[am, am, amass]``); irregulars use ``[pres, perf, sup]``
-    (``sum`` → ``[s, fu, fut]``); 4-stem entries are ``[pres, pres2, perf, sup]``
-    (``audio`` → ``[audi, aud, audiv, audit]``). The 1st-conj perfect is stored
-    syncopated as ``-ass``; it is rewritten back to canonical ``-av`` so prefix
-    matches catch ``amavero`` and flag ``amasso``.
-
-    ``has_real_ppp`` is False for verbs (e.g. ``sum``) where the library would
-    mechanically decline the supine stem into a non-existent PPP (``futus``).
-    """
-    hw = headword or ""
-    if not hw or not stems:
-        return "", "", None, False, ""
-    conj = _detect_conj(hw, stems)
-    pres = stems[0]
-    perf, has_ppp = _select_perf_stem(pres, stems)
-    if conj == 1 and perf.endswith("ass"):
-        perf = perf[:-3] + "av"
-    sup = _select_supine_stem(pres, conj, stems, has_ppp)
-    return pres, perf, conj, has_ppp, sup
-
-
 #: WW ``V (decl_which, decl_var)`` → regular conjugation. Anything absent is an
 #: irregular/defective class — ``(3, 2)`` fero, ``(3, 3)`` fio, ``(5, *)``
 #: sum/possum, ``(6, *)`` eo/volo, ``(7, *)`` aio/inquam/edo — whose athematic
@@ -87,10 +55,11 @@ def entry_verb_stems(
 ) -> tuple[str, str, int | None, bool, str, bool]:
     """Return ``(pres, perf, conj, has_real_ppp, supine, third_io)`` for a WW verb entry.
 
-    Unlike :func:`verb_stems`, which infers the conjugation from the headword
-    shape (so 1st-conj ``creo``/``nuntio``/``do`` read as 2nd/4th/3rd), this reads
-    it from the entry's own ``decl_which``/``decl_var`` class and takes the stems
-    from their fixed DICTLINE slots (stem1 present, stem3 perfect, stem4 supine).
+    The conjugation comes from the entry's own ``decl_which``/``decl_var`` class,
+    not the headword shape (which reads 1st-conj ``creo``/``nuntio``/``do`` as
+    2nd/4th/3rd), and the stems from their fixed DICTLINE slots (stem1 present,
+    stem3 perfect, stem4 supine). The 1st-conj perfect, stored syncopated as
+    ``-ass``, is rewritten to ``-av`` so prefix tests flag ``amasso``.
     """
     def stem(i: int) -> str:
         s = entry.get(f"stem{i}") or ""
@@ -108,31 +77,6 @@ def entry_verb_stems(
     # ending validation is skipped for them.
     third_io = conj == 3 and pres.endswith("i")
     return pres, perf, conj, has_ppp, sup, third_io
-
-
-def _select_perf_stem(pres: str, stems: list[str]) -> tuple[str, bool]:
-    if len(stems) >= 4:
-        return stems[2], True
-    if len(stems) == 3:
-        s1, s2 = stems[1], stems[2]
-        if s1 == pres:
-            return s2, True  # 1st-conj-style: stems[2] is perfect
-        if s2.startswith(s1) and len(s2) > len(s1):
-            return s1, False  # irregular: stems[2] is supine, no real PPP
-        return s2, True
-    if len(stems) == 2:
-        return stems[1], False
-    return "", False
-
-
-def _select_supine_stem(
-    pres: str, conj: int | None, stems: list[str], has_ppp: bool
-) -> str:
-    if len(stems) >= 4:
-        return stems[3]
-    if conj == 1 and pres and has_ppp:
-        return pres + "at"  # amat, portat — synthesized
-    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -237,10 +181,10 @@ def _is_finite_alternate(
     if tense in _PERF_SYS_TENSES:
         return bool(perf_stem) and not form.startswith(perf_stem)
     # Present-system ending validation catches wrong-conj/wrong-stem present
-    # artefacts (audio's `audbam` for `audiebam`). Skipped for 3rd-io verbs:
-    # _detect_conj maps them to conj 4 by the -io ending, but they build some
-    # present forms on the consonant stem (capio → canonical `capere`), which
-    # the conj-4 table — and the present-stem prefix test — would mis-flag.
+    # artefacts (audio's `audbam` for `audiebam`). Skipped for 3rd-io verbs
+    # (WW V 3 1 with a present stem in -i): they build some present forms on
+    # the consonant stem (capio → canonical `capere`), which the present-stem
+    # prefix test would mis-flag.
     if third_io:
         return False
     if conj and pres_stem and tense in {"Pres", "Imp", "Fut"}:

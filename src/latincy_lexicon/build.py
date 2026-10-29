@@ -1423,17 +1423,21 @@ def _cache_dir() -> Path:
 
 
 def _lexicon_cache_key(base: Path) -> str:
-    """Cache key = package version + a hash of the DICTLINE, this module and the overrides.
+    """Cache key = package version + a hash of the WW files, package sources and overrides.
 
     Version discriminates releases (code + bundled data move together); the
-    DICTLINE hash distinguishes bundled vs. vendor data and catches local edits;
-    the build.py and override hashes invalidate the cache when build logic or a
-    curated override changes without a version bump (dev edits).
+    WW-file hash distinguishes bundled vs. vendor data and catches local edits;
+    the source and override hashes invalidate the cache when build logic
+    (``build.py``, ``glosses.py``, ``parsers/``, ``align/``, ...) or a curated
+    override changes without a version bump (dev edits).
     """
     from latincy_lexicon import __version__
 
-    h = hashlib.sha256((base / "DICTLINE.GEN").read_bytes())
-    h.update(Path(__file__).read_bytes())
+    h = hashlib.sha256()
+    for path in sorted(base.glob("*.GEN")) + sorted(base.glob("*.LAT")):
+        h.update(path.read_bytes())
+    for path in sorted(Path(__file__).parent.rglob("*.py")):
+        h.update(path.read_bytes())
     overrides = _overrides_dir()
     if overrides.is_dir():
         for path in sorted(overrides.glob("OVR-*.toml")):
@@ -1592,13 +1596,7 @@ def build_generator(
     """
     from latincy_lexicon.generator import Generator
 
-    payload = _cached_analyzer_payload(vendor, use_cache)
-    return Generator(
-        entries=payload["entries"],
-        inflections=payload["inflections"],
-        uniques=payload["uniques"],
-        headwords={int(k): v for k, v in payload["headwords"].items()},
-    )
+    return Generator.from_payload(_cached_analyzer_payload(vendor, use_cache))
 
 
 def build_lexicon_and_analyzer(

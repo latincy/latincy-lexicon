@@ -203,3 +203,33 @@ def test_less_frequent_rule_beside_standard_is_alternate(gen):
                                       Number="Plur")
     cell = _cell(gen, "amo", "V", include_variants=True, Number="Plur", **PERF3)
     assert cell[0] == ("amaverunt", False) and ("amavere", True) in cell
+
+
+# --- 0.14.0 review findings ------------------------------------------------
+
+def test_attested_alternate_falls_back_to_all_entries(gen):
+    # capso is only ever an alternate (class 8): no homograph to pick
+    for lemma, form in (("capio", "capso"), ("eo", "eare")):
+        assert gen.generate(lemma, pos="V", attested=form) == gen.generate(lemma, pos="V")
+
+
+def test_shadowed_entry_keeps_cells_its_sibling_cannot_fill(gen):
+    # adsto's classical entry has no supine stem; the archaic one supplies it
+    fap = {f.form for f in gen.generate("adsto", pos="V")
+           if "Tense=Fut" in f.feats and "VerbForm=Part" in f.feats and "Voice=Act" in f.feats}
+    assert "adstaturus" in fap
+    assert "incolatum" in {f.form for f in gen.generate("incolo", pos="V")}
+    # ...but stays an alternate where the sibling has a form
+    assert ("evit", True) in _cell(gen, "eo", "V", include_variants=True,
+                                   Number="Sing", **PERF3)
+
+
+def test_attested_keeps_same_sense_siblings_together(gen):
+    clean = {f.form for f in gen.generate("adsto", pos="V", attested="adstaturus")}
+    assert {"adstat", "adstaturus"} <= clean
+
+
+def test_no_bare_endings_from_empty_stems(gen):
+    for lemma, pos in (("abactus", "ADJ"), ("ambo", None)):
+        forms = {f.form for f in gen.generate(lemma, pos=pos, include_variants=True)}
+        assert not forms & {"or", "oris", "mus", "a", "ae", "is"}, lemma
