@@ -20,6 +20,7 @@ from latincy_lexicon.canonical import (
     is_participle_alternate,
     is_verb_form_alternate,
 )
+from latincy_lexicon.principal_parts import ius_genitive_ending
 
 
 # ---------------------------------------------------------------------------
@@ -185,11 +186,6 @@ def _ud_pos(entry: dict) -> str:
     return _POS_MAP.get(pos, "X")
 
 
-#: WW noun classes for -ius/-ium 2nd-declension nouns (N 2 4 ``consilium``,
-#: ``gladius``; N 2 5 ``filius``), whose genitive singular has a contracted
-#: (``fili``) and a full (``filii``) spelling.
-_IUS_NOUN_CLASSES = {(2, 4), (2, 5)}
-
 #: Verb classes whose participle table is keyed to the variant (VPAR W V rather
 #: than VPAR W 0): eo and its compounds (6 1), volo/nolo/malo (6 2), inquam
 #: (7 2). Class 5 is left out: its VPAR 5 1 rules build sum-compound
@@ -203,11 +199,6 @@ _VERB_CELL_FIELDS = ("tense", "voice", "mood", "person", "number", "case_val", "
 
 def _verb_cell(rule: dict) -> tuple:
     return tuple(rule.get(k) for k in _VERB_CELL_FIELDS)
-
-#: Ending (on stem2, which already ends -i) of the canonical -ius/-ium genitive
-#: singular: ``"i"`` gives ``filii``/``consilii``, the spelling
-#: ``format_principal_parts`` cites; ``""`` would give contracted ``fili``.
-_IUS_GENITIVE_ENDING = "i"
 
 
 def _clean_first(forms: list["Form"]) -> list["Form"]:
@@ -925,6 +916,7 @@ class Generator:
                 for r in matching
                 if r.get("freq") == "A" and r.get("age", "X") == "X"
             }
+            ius_ending = ius_genitive_ending(entry) if pos == "N" else None
             for rule in matching:
                 # Suppress locative case rules unless this entry's noun_kind
                 # marks it as a place name (L) or "where" noun (W). WW's
@@ -955,14 +947,15 @@ class Generator:
                 # (c) -ius/-ium genitive singular (N 2 4, N 2 5): WW tags the
                 #     contracted -i and the full -ii by period, which leaves
                 #     ``consilium`` with no standard genitive at all. One spelling
-                #     is canonical, matching the citation form (``filius, filii``).
+                #     is canonical, matching the citation form: -ii for common
+                #     nouns (``filius, filii``), -i for personal names
+                #     (``Claudius, Claudi``). See ``ius_genitive_ending``.
                 if (
-                    pos == "N"
-                    and (entry.get("decl_which"), entry.get("decl_var")) in _IUS_NOUN_CLASSES
+                    ius_ending is not None
                     and rule.get("case_val") == "GEN"
                     and rule.get("number") == "S"
                 ):
-                    alternate = rule.get("ending", "") != _IUS_GENITIVE_ENDING
+                    alternate = rule.get("ending", "") != ius_ending
                 # Suppress rules whose gender conflicts with a noun's inherent
                 # gender — e.g. common-gender ``-es`` plural rules on neuter
                 # ``carmen`` would otherwise emit a spurious ``carmines``.

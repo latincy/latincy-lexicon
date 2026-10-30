@@ -3,8 +3,8 @@
 A. verb alternates filtered by ``include_variants=False``; the discriminator no
    longer over-flags irregular / misdetected-conjugation verbs; clean forms
    listed first within a cell.
-B. -ius/-ium genitive singular: one canonical spelling, matching
-   ``format_principal_parts``.
+B. -ius/-ium genitive singular: one canonical spelling (-ii; -i for personal
+   names), matching ``format_principal_parts``.
 C. eo's medieval V 1 1 duplicate entry yields only alternates.
 D. public ``build_generator`` / ``Generator.generate_entry`` / ``attested=``.
 
@@ -110,14 +110,16 @@ def test_edo_put_forth_is_third_conjugation(gen):
 # --- B ---------------------------------------------------------------------
 
 @pytest.mark.parametrize("lemma,gen_sg", [
-    ("filius", "filii"), ("Claudius", "Claudii"),
-    ("ingenium", "ingenii"), ("consilium", "consilii"),
+    ("filius", "filii"), ("ingenium", "ingenii"), ("consilium", "consilii"),
+    ("Palatium", "Palatii"),  # place name (WW kind L): common-noun rule
+    # personal names (WW kind N) keep -i at every period (Bennett §25.1)
+    ("Claudius", "Claudi"), ("Pompeius", "Pompei"), ("Vergilius", "Vergili"),
 ])
 def test_ius_genitive_matches_principal_parts(gen, lemma, gen_sg):
     clean = _cell(gen, lemma, "N", Case="Gen", Number="Sing")
     assert clean == [(gen_sg, False)]
     lex = build_lexicon(use_cache=False)
-    cits = {format_principal_parts(e) for e in lex[lemma.lower()] if e["pos"] == "N"}
+    cits = {format_principal_parts(e) for e in lex[lemma.lower().replace("v", "u")] if e["pos"] == "N"}
     assert any(c.split(", ")[1] == gen_sg for c in cits if c)
 
 
@@ -126,6 +128,11 @@ def test_ius_contracted_genitive_kept_as_alternate(gen):
     assert allf == [("filii", False), ("fili", True)]
     # the vocative fili is unaffected
     assert ("fili", False) in _cell(gen, "filius", "N", Case="Voc", Number="Sing")
+
+
+def test_personal_name_full_genitive_kept_as_alternate(gen):
+    allf = _cell(gen, "Claudius", "N", include_variants=True, Case="Gen", Number="Sing")
+    assert allf == [("Claudi", False), ("Claudii", True)]
 
 
 # --- C ---------------------------------------------------------------------

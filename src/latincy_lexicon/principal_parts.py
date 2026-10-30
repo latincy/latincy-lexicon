@@ -12,6 +12,27 @@ from __future__ import annotations
 
 GENDER_ABBREV = {"M": "m.", "F": "f.", "N": "n.", "C": "c."}
 
+#: WW noun classes for -ius/-ium 2nd-declension nouns (N 2 4 ``consilium``,
+#: ``gladius``; N 2 5 ``filius``), whose genitive singular has a contracted
+#: (``fili``) and a full (``filii``) spelling.
+IUS_NOUN_CLASSES = {(2, 4), (2, 5)}
+
+
+def ius_genitive_ending(entry: dict) -> str | None:
+    """Canonical genitive singular ending (on stem2, which ends -i) of an
+    -ius/-ium noun, or ``None`` outside those classes.
+
+    WW tags the two spellings by period only, so the choice is ours. Common
+    nouns take ``"i"`` (``filii``, ``consilii``), the spelling dictionaries and
+    most textbooks cite. Personal names (WW noun kind ``N``) take ``""``
+    (``Claudi``, ``Pompei``, ``Vergili``), the regular form for names at every
+    period (Bennett §25.1; A&G §49.b ``Pompêī``). Shared by the generator and
+    the citation so the two never disagree.
+    """
+    if (entry.get("decl_which"), entry.get("decl_var")) not in IUS_NOUN_CLASSES:
+        return None
+    return "" if entry.get("noun_kind") == "N" else "i"
+
 #: Irregular citation forms for demonstratives, the relative/interrogative, the
 #: indefinites, and pronominal adjectives whose neuter isn't ``-um``. Substantive
 #: ``quis``-type pronouns cite masc./fem. + neuter (``aliquis, aliquid``); the rest
@@ -81,7 +102,10 @@ def format_principal_parts(entry: dict) -> str | None:
             entry.get("decl_which"), entry.get("decl_var"), entry.get("verb_kind"),
         )
     if pos == "N":
-        return _format_noun(hw, stems, entry.get("gender"), entry.get("decl_which"))
+        return _format_noun(
+            hw, stems, entry.get("gender"), entry.get("decl_which"),
+            ius_genitive_ending(entry),
+        )
     if pos in ("ADJ", "NUM"):
         return _format_adj(hw, stems, entry.get("decl_which"))
     return None
@@ -303,8 +327,14 @@ def _is_first_conj_perfect(pres: str, perf: str) -> bool:
 # ---------- nouns ----------
 
 
-def _format_noun(hw: str, stems: list[str], gender: str | None, decl: int | None) -> str:
-    gen = _noun_genitive(hw, stems, decl)
+def _format_noun(
+    hw: str, stems: list[str], gender: str | None, decl: int | None,
+    ius_ending: str | None = None,
+) -> str:
+    if ius_ending is not None and hw.endswith(("ius", "ium")):
+        gen = hw[:-2] + ius_ending   # filius → filii; Claudius → Claudi
+    else:
+        gen = _noun_genitive(hw, stems, decl)
     gender_tag = GENDER_ABBREV.get(gender) if gender else None
     if gender_tag:
         return f"{hw}, {gen}, {gender_tag}"

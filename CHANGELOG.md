@@ -46,9 +46,12 @@ which was not published separately.
   compounds), `ientis` beside `euntis`, gen. pl. `-ntum` beside `-ntium`, 3pl
   perfect `-ere` beside `-erunt`, 2sg passive `-re` beside `-ris`. Age alone does
   not flag (WW codes 3rd-conj gerundive `-endus` D, `-undus` B).
-- **-ius/-ium genitive singular (N 2 4, N 2 5): `-ii` is canonical**, matching
-  `format_principal_parts` (`filii`, `Claudii`, `consilii`); contracted `fili`
-  etc. are alternates. `consilium`, `imperium`, `auxilium` had no clean genitive.
+- **-ius/-ium genitive singular (N 2 4, N 2 5): `-ii` is canonical** for common
+  nouns (`filii`, `consilii`); contracted `fili` etc. are alternates. Personal
+  names (WW noun kind N, 40 entries) take `-i` (`Claudi`, `Pompei`, `Vergili`;
+  Bennett §25.1), `-ii` alternate. Citations match (`Claudius, Claudi, m.`;
+  shared `principal_parts.ius_genitive_ending`). `consilium`, `imperium`,
+  `auxilium` had no clean genitive.
 - Verb cells with no clean form, freq A/B lemmas: 7,373 → 497 (rest: `futus`-type
   PPPs of sum compounds, class-8-only stubs, `eo` present participle). Non-verb:
   99 → 27. The participle, age/freq and per-cell shadowing changes take a
