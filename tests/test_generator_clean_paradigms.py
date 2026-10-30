@@ -135,6 +135,22 @@ def test_personal_name_full_genitive_kept_as_alternate(gen):
     assert allf == [("Claudi", False), ("Claudii", True)]
 
 
+@pytest.mark.parametrize("lemma", ["claudius", "pompeius"])
+def test_proper_name_keeps_capital_under_lowercase_lemma(gen, lemma):
+    # only curated false capitals (deus) split into lowercase + capital variant
+    cap = lemma.capitalize()
+    for iv in (False, True):
+        assert _cell(gen, lemma, "N", include_variants=iv, Case="Gen", Number="Sing") \
+            == _cell(gen, cap, "N", include_variants=iv, Case="Gen", Number="Sing")
+    assert not [f for f in gen.generate(lemma, include_variants=True) if f.form[:1].islower()]
+
+
+def test_deus_still_splits_case(gen):
+    assert ("deus", False) in _cell(gen, "deus", "N", Case="Nom", Number="Sing")
+    assert ("Deus", True) in _cell(gen, "deus", "N", include_variants=True,
+                                   Case="Nom", Number="Sing")
+
+
 # --- C ---------------------------------------------------------------------
 
 def test_eo_medieval_duplicate_entry_is_alternate(gen):

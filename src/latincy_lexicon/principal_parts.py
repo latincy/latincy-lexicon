@@ -12,6 +12,23 @@ from __future__ import annotations
 
 GENDER_ABBREV = {"M": "m.", "F": "f.", "N": "n.", "C": "c."}
 
+# WW-capitalized common nouns: entries whose DICTLINE stem carries a capital for
+# a folded-in proper/deity sense, even though the word is fundamentally a common
+# noun that a dictionary lemmatizes lowercase. Reconstruction would otherwise
+# render the display headword capitalized (e.g. stem "De" → "Deus"), the lone
+# false-capital once headwords stopped being force-lowercased — genuine proper
+# nouns (Juno, Roma, Latinus) and correctly case-split homographs (augustus vs
+# Augustus) are unaffected. Keyed by (stem1, pos); the stems themselves are left
+# capitalized so the form generator can still recover the proper-sense variant
+# ("Deus"), keeping the lowercase paradigm standard (REG-002). Every other
+# capitalized entry keeps its capital in generated forms, whatever the case of
+# the lemma it is looked up by (``claudius`` → ``Claudi``).
+# Mirrors the curated-allowlist pattern already used for WW quirks
+# (generator._LOCATIVE_COMMON_NOUNS).
+LOWERCASE_DISPLAY_HEADWORDS: frozenset[tuple[str, str]] = frozenset({
+    ("De", "N"),   # deus, dei — the general "god"; cf. OVR-004
+})
+
 #: WW noun classes for -ius/-ium 2nd-declension nouns (N 2 4 ``consilium``,
 #: ``gladius``; N 2 5 ``filius``), whose genitive singular has a contracted
 #: (``fili``) and a full (``filii``) spelling.

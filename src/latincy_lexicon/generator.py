@@ -20,7 +20,10 @@ from latincy_lexicon.canonical import (
     is_participle_alternate,
     is_verb_form_alternate,
 )
-from latincy_lexicon.principal_parts import ius_genitive_ending
+from latincy_lexicon.principal_parts import (
+    LOWERCASE_DISPLAY_HEADWORDS,
+    ius_genitive_ending,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -983,9 +986,15 @@ class Generator:
                 #     the common noun's paradigm the lowercase form is standard
                 #     and the capitalized form is a proper/deity variant, so we
                 #     emit BOTH: lowercase (inheriting any age/freq alternate
-                #     status) plus the capitalized surface as alternate. Proper
-                #     nouns (lemma itself capitalized, e.g. ``Roma``) are exempt.
-                if surface[:1].isupper() and not lemma[:1].isupper():
+                #     status) plus the capitalized surface as alternate. Only the
+                #     curated false capitals qualify: a genuine proper noun keeps
+                #     its capital under a lowercase lemma (``claudius`` →
+                #     ``Claudi``, not ``claudi`` + alternate ``Claudi``).
+                if (
+                    surface[:1].isupper()
+                    and not lemma[:1].isupper()
+                    and (entry.get("stem1"), pos) in LOWERCASE_DISPLAY_HEADWORDS
+                ):
                     forms.append(Form(
                         form=surface.lower(), lemma=lemma, upos=upos,
                         feats=feats, alternate=alternate,

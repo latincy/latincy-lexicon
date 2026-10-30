@@ -58,6 +58,11 @@ which was not published separately.
   Bennett §25.1), `-ii` alternate. Citations match (`Claudius, Claudi, m.`;
   shared `principal_parts.ius_genitive_ending`). `consilium`, `imperium`,
   `auxilium` had no clean genitive.
+- A capitalized entry keeps its capital when looked up by a lowercase lemma, as
+  the spaCy `paradigm_generator` always does (`normalize_latin`): `claudius` →
+  `Claudi` (was `claudi`, with `Claudi` an alternate). Only `deus` (stem `De`) is
+  still split into lowercase standard + capitalized alternate; the allowlist moved
+  to `principal_parts.LOWERCASE_DISPLAY_HEADWORDS`, shared with the build.
 - Verb cells with no clean form, freq A/B lemmas: 7,373 → 497 (rest: `futus`-type
   PPPs of sum compounds, class-8-only stubs, `eo` present participle). Non-verb:
   99 → 27. The participle, age/freq and per-cell shadowing changes take a

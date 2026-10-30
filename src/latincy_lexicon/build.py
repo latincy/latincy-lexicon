@@ -20,6 +20,7 @@ from latincy_lexicon.glosses import (
     strip_usage_note,
 )
 from latincy_lexicon.models import DictEntry, Inflection
+from latincy_lexicon.principal_parts import LOWERCASE_DISPLAY_HEADWORDS
 
 if TYPE_CHECKING:
     from latincy_lexicon.analyzer import Analyzer
@@ -667,20 +668,8 @@ def _patch_packon_pronouns(
 # Headword reconstruction (in-memory, replaces align/headword.py SQL)
 # ---------------------------------------------------------------------------
 
-# WW-capitalized common nouns: entries whose DICTLINE stem carries a capital for
-# a folded-in proper/deity sense, even though the word is fundamentally a common
-# noun that a dictionary lemmatizes lowercase. Reconstruction would otherwise
-# render the display headword capitalized (e.g. stem "De" → "Deus"), the lone
-# false-capital once headwords stopped being force-lowercased — genuine proper
-# nouns (Juno, Roma, Latinus) and correctly case-split homographs (augustus vs
-# Augustus) are unaffected. Keyed by (stem1, pos); the stems themselves are left
-# capitalized so the form generator can still recover the proper-sense variant
-# ("Deus"), keeping the lowercase paradigm standard (see generator.py, REG-002).
-# Mirrors the curated-allowlist pattern already used for WW quirks
-# (generator._LOCATIVE_COMMON_NOUNS).
-_LOWERCASE_DISPLAY_HEADWORDS: frozenset[tuple[str, str]] = frozenset({
-    ("De", "N"),   # deus, dei — the general "god"; cf. OVR-004
-})
+# WW-capitalized common nouns (deus): see principal_parts.LOWERCASE_DISPLAY_HEADWORDS.
+_LOWERCASE_DISPLAY_HEADWORDS = LOWERCASE_DISPLAY_HEADWORDS
 
 
 def _build_headwords(
