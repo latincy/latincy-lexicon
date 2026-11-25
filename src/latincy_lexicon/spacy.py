@@ -265,7 +265,7 @@ class WhitakersWords:
                 foreign_all = self._ls_has(token.lemma_)
 
             def _set_aside(headword: str, pos: str) -> bool:
-                if not (foreign_all or (foreign_verbs and pos == "V")):
+                if not (foreign_all or (foreign_verbs and pos in _VERBAL_WW_POS)):
                     return False
                 if pos not in _OPEN_CLASS_WW_POS:
                     return False
@@ -874,6 +874,8 @@ _WORDS_TO_UD = {
 
 # WW parts of speech a proper name's inflected form can be mistaken for (see the
 # PROPN rule in WhitakersWords.__call__); the rest are closed classes.
+# Verb-derived WW parts of speech: finite verbs, participles, supines.
+_VERBAL_WW_POS = frozenset({"V", "VPAR", "SUPINE"})
 _OPEN_CLASS_WW_POS = frozenset({"N", "ADJ", "ADV", "V", "VPAR", "SUPINE"})
 
 _FREQ_SCORE = {"A": 1.0, "B": 0.8, "C": 0.6, "D": 0.4, "E": 0.2, "F": 0.1, "X": 0.3}

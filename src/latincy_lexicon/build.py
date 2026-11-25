@@ -344,6 +344,11 @@ def _apply_one_override(entries: list[dict], ovr: dict) -> None:
     changes = ovr["change"]
     if isinstance(changes, dict):
         changes = [changes]
+    # A `reason_short = ...` line written after a [change] table is parsed into
+    # that table (TOML), so look there too, not just at the top level.
+    if not ovr.get("reason_short"):
+        nested = next((c["reason_short"] for c in changes if c.get("reason_short")), "")
+        ovr = {**ovr, "reason_short": nested}
     for target_entry in targets:
         for change in changes:
             _apply_one_change(entries, ovr, target_entry, change)

@@ -133,3 +133,9 @@ def test_closed_class_parse_is_never_set_aside(nlp_ls):
     tok = _token(nlp_ls, "Eius", "eius")
     assert tok._.gloss and tok._.gloss != "gen."
     assert tok._.lexicon[0]["headword"] == "is"
+
+
+@pytest.mark.parametrize("word,lemma", [("Dictam", "Dicte"), ("Victa", "Victa")])
+def test_name_never_takes_a_participle_parse(nlp_plain, word, lemma):
+    """Participle (VPAR) parses count as verbs for the PROPN rule."""
+    assert _token(nlp_plain, word, lemma)._.gloss is None

@@ -478,3 +478,17 @@ def test_ovr_003_intelligo_principal_parts(built_lexicon: dict) -> None:
     # Canonical e-spelling entry is the borrow source, not a target.
     intellego = [e for e in built_lexicon.get("intellego", []) if e.get("pos") == "V"]
     assert intellego and not intellego[0].get("_overrides")
+
+
+def test_reason_short_after_change_table_is_recorded(tmp_path: Path) -> None:
+    """`reason_short` written after [change] lands inside it (TOML); the
+    provenance record must still carry it."""
+    d = tmp_path / "o"; d.mkdir()
+    (d / "OVR-T.toml").write_text(
+        'id = "OVR-T"\ndate = 2026-11-25\nauthor = "t"\nstatus = "active"\n'
+        '[target]\nlemma = "nepot"\npos = "N"\n'
+        '[change]\nfield = "gender"\nto = "M"\nreason = "r"\nreason_short = "short"\n'
+    )
+    es = [_entry("nepot", "N", "grandson;", gender="C")]
+    _apply_overrides(es, d)
+    assert es[0]["_overrides"][0]["reason_short"] == "short"
