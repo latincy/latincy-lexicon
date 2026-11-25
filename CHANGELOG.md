@@ -27,7 +27,7 @@ which was not published separately.
   the L&S paths add the fill-only gloss fallback on top. Before, bundled WORDS data
   and the L&S fallback could not be combined. Callers passing only L&S paths now
   also get WORDS glosses; pass `use_bundled_lexicon=False` / `use_bundled_analyzer=False`
-  for the old L&S-only behaviour.
+  for the old L&S-only behavior.
 - **`include_variants=False` now filters verb alternates** (was nouns only).
   `servo` 3sg perfect: `servavit` (was `servassit`, `servavit`).
 - **Verb alternate detection reads conjugation from the WW class**
