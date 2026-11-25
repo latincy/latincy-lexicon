@@ -92,8 +92,8 @@ Includes [0.13.1] below, which was not published separately.
   span no longer adds URN components (`ib. 3, 5, 2 (al. 4)` → `3:5:2`, was
   `3:5:2:4`); an upper-case Roman book number is read (`ib. IV, 18` → `4:18`, was
   `18`). None of the 10,198 `anaphora_fill` URNs from the bundled L&S changes.
-- `edo` "put forth" was coded V 1 1 in DICTLINE (`edabat`, `edare`). OVR-006
-  recodes all seven entries to V 3 1 (`edebat`, `edere`). Citation unchanged.
+- `edo` "put forth" was coded V 1 1 in DICTLINE (`edabat`, `edare`). An
+  override recodes all seven entries to V 3 1 (`edebat`, `edere`). Citation unchanged.
 - **`whitakers_words` glossed proper names as unrelated words** when the
   inflected form segments as one: `Medeam` → medeor "heal, cure", `Circe` →
   circus "race course", `Argus` → arguo, `Elide` → elido. For a `PROPN` token, a
@@ -334,7 +334,7 @@ bugs surfaced during a latincy-viewer run.
   source; first-seen kept the freq-E stub, citing `pario, pariare, pariavi,
   pariatum` (conflated with the rare 1st-conj denominal). It now cites the
   classical `pario, parere, peperi, partum`.
-- **lexicon data (OVR-003)**: the medieval i-spelling `intelligo` shipped as a
+- **lexicon data**: the medieval i-spelling `intelligo` shipped as a
   present-only stub (stem3/stem4 = Whitaker `zzz`), truncating its citation to
   `intelligo, intelligere`. Its perfect + supine stems are backfilled from the
   canonical `intellego`, giving `intelligo, intelligere, intellexi,
