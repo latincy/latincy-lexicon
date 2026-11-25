@@ -105,26 +105,25 @@ class WhitakersWords:
         # Zero-config default: with no data source configured at all, fall back
         # to the bundled in-memory lexicon (built from DICTLINE, cached) so
         # `nlp.add_pipe("whitakers_words")` Just Works for a pip-installed user.
-        # An explicit lexicon_path / analyzer_path / ls_index_path opts out, as
-        # does use_bundled_lexicon=False (analyzer-only or empty component).
+        # An explicit lexicon_path / analyzer_path opts out, as does
+        # use_bundled_lexicon=False (analyzer-only or empty component). The L&S
+        # paths do not: they only add the fill-only gloss fallback on top.
         self._use_bundled_lexicon = (
             use_bundled_lexicon
             and not lexicon_path
             and not analyzer_path
-            and not ls_index_path
         )
         # Bundled analyzer (default on): build the WW morphological analyzer in
         # memory from the bundled data (cached to disk, ~5s first call). This is
         # what recovers a gloss when the upstream lemmatizer misses — the lexicon
         # is lemma-keyed, so a bad lemma alone yields nothing, but the analyzer
         # segments the surface form and the __call__ augmentation looks the entry
-        # up by headword. Same opt-out set as the bundled lexicon above — any
-        # explicit path signals the caller is taking control of data sources.
+        # up by headword. Same opt-out set as the bundled lexicon above — an
+        # explicit WORDS data path signals the caller is taking control of it.
         self._use_bundled_analyzer = (
             use_bundled_analyzer
             and not analyzer_path
             and not lexicon_path
-            and not ls_index_path
         )
         # `_loaded` is True once any configured paths have been read into
         # memory. Lazy so that pipelines that merely inspect `nlp.pipe_names`

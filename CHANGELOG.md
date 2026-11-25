@@ -22,6 +22,12 @@ which was not published separately.
   the first.
 
 ### Changed
+- **`whitakers_words`: `ls_index_path` no longer opts out of the bundled lexicon +
+  analyzer.** Only `lexicon_path` / `analyzer_path` (or `use_bundled_*=False`) do;
+  the L&S paths add the fill-only gloss fallback on top. Before, bundled WORDS data
+  and the L&S fallback could not be combined. Callers passing only L&S paths now
+  also get WORDS glosses; pass `use_bundled_lexicon=False` / `use_bundled_analyzer=False`
+  for the old L&S-only behaviour.
 - **`include_variants=False` now filters verb alternates** (was nouns only).
   `servo` 3sg perfect: `servavit` (was `servassit`, `servavit`).
 - **Verb alternate detection reads conjugation from the WW class**

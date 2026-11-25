@@ -149,3 +149,27 @@ def test_macron_path_forwarded_to_bundled_analyzer(tmp_path):
     pipe = nlp.add_pipe("whitakers_words", config={"macron_path": str(macra)})
     pipe._ensure_loaded()
     assert pipe._analyzer._macron_index is not None
+
+
+def test_ls_paths_keep_bundled_lexicon_and_analyzer(tmp_path):
+    """The L&S paths only add the gloss fallback: they must not opt the component
+    out of the bundled WORDS lexicon + analyzer (as lexicon_path/analyzer_path do).
+    A lemma WORDS knows is glossed from WORDS; one it lacks falls back to L&S."""
+    import json as _json
+
+    idx = tmp_path / "ls_index.json"
+    senses = tmp_path / "ls_senses.json"
+    idx.write_text(_json.dumps({"iason": ["n1"]}), encoding="utf-8")
+    senses.write_text(
+        _json.dumps({"n1": {"senses": [{"display_gloss": "Jason"}]}}), encoding="utf-8"
+    )
+    nlp = spacy.blank("la")
+    pipe = nlp.add_pipe(
+        "whitakers_words",
+        config={"ls_index_path": str(idx), "ls_senses_path": str(senses)},
+    )
+    assert pipe._use_bundled_lexicon and pipe._use_bundled_analyzer
+    doc = nlp(Doc(nlp.vocab, words=["iustitia", "Iason"], lemmas=["iustitia", "Iason"],
+                  pos=["NOUN", "PROPN"]))
+    assert doc[0]._.gloss == "justice"
+    assert doc[1]._.gloss == "Jason"
