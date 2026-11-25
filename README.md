@@ -205,8 +205,6 @@ for entry in gen.lookup("pario"):
 
 Every `Form` still carries the `alternate` flag, so a consumer can inspect or re-filter as needed. `to_lookup_dict()` uses the exhaustive set automatically, so form→lemma coverage stays maximal for NLP.
 
-<<PJB: verbs filtered by default; clean forms first per cell; -ius/-ium gen. sg. -ii canonical; generate_entry / attested= for homographs>>
-
 ## Acknowledgments
 
 This project is built on [**Whitaker's Words**](https://mk270.github.io/whitakers-words/), a Latin dictionary and morphological analysis program created by Colonel William A. Whitaker (USAF, Retired). The WORDS system — including its lexicon (DICTLINE), inflection tables (INFLECTS), and morphological analysis logic — is the foundation of `latincy-lexicon`. Whitaker made all parts of the WORDS system freely available for any purpose ("Permission is hereby freely given for any and all use of program and data.", cf. [here](https://mk270.github.io/whitakers-words/introduction.html)); this project exists because of that generosity. 
