@@ -70,6 +70,9 @@ which was not published separately.
   last clean form).
 - Lexicon/analyzer cache key hashes all bundled WW files, the package's Python
   sources and the override files (was DICTLINE and `build.py`).
+- sdist contains `src/`, `tests/`, `README.md`, `CHANGELOG.md`, `LICENSE`,
+  `CITATION.cff` and `pyproject.toml` only (was every tracked file: notebooks,
+  `uv.lock`, `.github/`, `assets/`). Wheel unchanged.
 
 ### Fixed
 - Adjectives and numerals with no comparative, superlative or ordinal stem no
@@ -87,6 +90,13 @@ which was not published separately.
   `18`). None of the 10,198 `anaphora_fill` URNs from the bundled L&S changes.
 - `edo` "put forth" was coded V 1 1 in DICTLINE (`edabat`, `edare`). OVR-006
   recodes all seven entries to V 3 1 (`edebat`, `edere`). Citation unchanged.
+
+### Known limits
+- A lowercase lemma that matches both a capitalized and a lowercase entry returns
+  the forms of both: `lucius` → `Lucius` (praenomen, N 2 5) and `lucius` "pike"
+  (N 2 1). The spaCy `paradigm_generator` always looks up lowercase, and
+  `attested=` is case-insensitive, so neither separates them; `generate_entry`
+  does.
 
 ## [0.13.1] — unreleased
 

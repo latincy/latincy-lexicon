@@ -53,6 +53,16 @@ exclude = [
     "src/latincy_lexicon/align/report.py",
 ]
 
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/CITATION.cff",
+]
+
 [tool.ruff]
 line-length = 88
 target-version = "py311"
