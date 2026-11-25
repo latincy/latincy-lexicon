@@ -7,8 +7,7 @@ latest changes to the codebase.*
 
 ## [0.14.0] — unreleased
 
-*Draft by Claude; unpublished until reviewed by Patrick.* Includes [0.13.1] below,
-which was not published separately.
+Includes [0.13.1] below, which was not published separately.
 
 ### Added
 - `build_generator()` (exported from `latincy_lexicon`): bundled-data `Generator`,
@@ -120,8 +119,6 @@ which was not published separately.
   does.
 
 ## [0.13.1] — unreleased
-
-*Draft by Claude; unpublished until reviewed by Patrick.*
 
 ### Fixed
 - **`capio` cited as `capio, capere, capsi`.** DICTLINE lists a `caps/zzz` stub
