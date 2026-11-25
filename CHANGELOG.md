@@ -90,8 +90,24 @@ which was not published separately.
   `18`). None of the 10,198 `anaphora_fill` URNs from the bundled L&S changes.
 - `edo` "put forth" was coded V 1 1 in DICTLINE (`edabat`, `edare`). OVR-006
   recodes all seven entries to V 3 1 (`edebat`, `edere`). Citation unchanged.
+- **`whitakers_words` glossed proper names as unrelated words** when the
+  inflected form segments as one: `Medeam` → medeor "heal, cure", `Circe` →
+  circus "race course", `Argus` → arguo, `Elide` → elido. For a `PROPN` token, a
+  parse whose headword is not the lemma is now set aside when (1) Lewis & Short
+  has the lemma (L&S paths configured) or (2) the parse is a verb. The token then
+  takes a lemma-matching parse, else the L&S gloss, else no gloss; the other
+  word's entry no longer leads `token._.lexicon`. Set-aside parses remain in
+  `token._.ww`, last. Closed-class parses (PRON, PREP, CONJ, NUM, INTERJ) are
+  never set aside. On one 13,018-token edition (768 `PROPN`): 31 tokens change,
+  none outside `PROPN`; 16 `PROPN` lemma/form pairs still take another headword's
+  gloss, as before (mis-tagged common words: `Nauem` → navis, `Stygem` → Styx).
 
 ### Known limits
+- Proper names without L&S paths: only verb parses are set aside; a noun or
+  adjective parse of another word still glosses the name (`Latonam` → latus
+  "wide, broad").
+- A verb mis-tagged `PROPN` whose lemma is not its headword loses its gloss
+  (`Habemus`, lemma `Habemus`: was "have, hold", now none).
 - A lowercase lemma that matches both a capitalized and a lowercase entry returns
   the forms of both: `lucius` → `Lucius` (praenomen, N 2 5) and `lucius` "pike"
   (N 2 1). The spaCy `paradigm_generator` always looks up lowercase, and

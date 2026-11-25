@@ -185,6 +185,11 @@ class WhitakersWords:
             return None
         return senses[0].get("display_gloss") or senses[0].get("gloss") or None
 
+    def _ls_has(self, lemma: str) -> bool:
+        """Whether Lewis & Short has an entry for a lemma (gloss or not)."""
+        return bool(self._ls_index and lemma
+                    and self._ls_index.get(normalize_latin(lemma)))
+
     def _load_lexicon(self, path) -> None:
         with open(path) as f:
             self._lexicon = json.load(f)
@@ -240,6 +245,31 @@ class WhitakersWords:
             # Run the analyzer once and reuse — both the entry enrichment
             # below and the token._.ww extension consume the same parses.
             parses = self._analyzer.analyze(token.text) if self._analyzer else []
+            lemma_key = normalize_latin(token.lemma_) if token.lemma_ else None
+
+            # Proper names: an inflected name often segments as an unrelated
+            # word (`Medeam` → medeor, `Liguriam` → ligurio, `Latonam` → latus).
+            # For a PROPN token, a parse whose headword is not the lemma is
+            # set aside when (1) Lewis & Short has the lemma — the name is a
+            # known word of its own, and the L&S fallback below glosses it when
+            # it has a gloss (no gloss is better than another word's) — or
+            # (2) the parse is a verb, which a name never is. Other foreign
+            # parses stay: they rescue mis-tagged common words (`Naues` → navis,
+            # `Senatu` → senatus). Closed-class parses (PRON, PREP, CONJ, NUM,
+            # INTERJ) are never set aside: a sentence-initial `Eius` or `Huic`
+            # tagged PROPN is a function word, and L&S lists such forms as
+            # cross-reference stubs. Set-aside parses stay in `token._.ww`, last.
+            foreign_all = foreign_verbs = False
+            if token.pos_ == "PROPN" and lemma_key:
+                foreign_verbs = True
+                foreign_all = self._ls_has(token.lemma_)
+
+            def _set_aside(headword: str, pos: str) -> bool:
+                if not (foreign_all or (foreign_verbs and pos == "V")):
+                    return False
+                if pos not in _OPEN_CLASS_WW_POS:
+                    return False
+                return normalize_latin(headword) != lemma_key
 
             # Lexicon entries: lemma-based lookup, augmented with entries
             # whose headword shows up in any morphological parse of the
@@ -271,7 +301,6 @@ class WhitakersWords:
                         tuple(e.get("glosses") or ()),
                     )
 
-                lemma_key = normalize_latin(token.lemma_) if token.lemma_ else None
                 if lemma_key:
                     for e in self._lexicon.get(lemma_key, []):
                         key = _entry_key(e)
@@ -280,6 +309,8 @@ class WhitakersWords:
                             entries.append(e)
 
                 for p in parses:
+                    if _set_aside(p.headword, p.pos):
+                        continue
                     hw_key = normalize_latin(p.headword)
                     for e in self._lexicon.get(hw_key, []):
                         if e["pos"] != p.pos:
@@ -295,13 +326,21 @@ class WhitakersWords:
             # Morphological parses extension (rank-aware, POS-partitioned).
             if parses:
                 parse_dicts = [p.to_dict() for p in parses]
+                aside = [
+                    d for d in parse_dicts if _set_aside(d["headword"], d["pos"])
+                ]
+                if aside:
+                    parse_dicts = [
+                        d for d in parse_dicts
+                        if not _set_aside(d["headword"], d["pos"])
+                    ]
                 pos_match, pos_other = _partition_by_pos(parse_dicts, token.pos_)
                 if len(pos_match) > 1:
                     pos_match = _rank_by_context(pos_match, token)
                 if len(pos_other) > 1:
                     pos_other = _rank_by_context(pos_other, token)
                 ranked = pos_match + pos_other
-                token._.ww = ranked
+                token._.ww = ranked + aside
                 # Best-fit gloss: first semicolon-delimited clause from top parse
                 if ranked:
                     meaning = ranked[0].get("meaning", "")
@@ -832,6 +871,10 @@ _WORDS_TO_UD = {
     "INTERJ": {"INTJ"}, "PRON": {"PRON", "DET"}, "NUM": {"NUM"},
     "VPAR": {"VERB", "ADJ"}, "SUPINE": {"VERB"},
 }
+
+# WW parts of speech a proper name's inflected form can be mistaken for (see the
+# PROPN rule in WhitakersWords.__call__); the rest are closed classes.
+_OPEN_CLASS_WW_POS = frozenset({"N", "ADJ", "ADV", "V", "VPAR", "SUPINE"})
 
 _FREQ_SCORE = {"A": 1.0, "B": 0.8, "C": 0.6, "D": 0.4, "E": 0.2, "F": 0.1, "X": 0.3}
 
