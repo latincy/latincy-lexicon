@@ -1,0 +1,58 @@
+id = "OVR-007"
+date = 2026-11-25
+author = "patrick@diyclassics.org"
+status = "active"
+
+# -ius names coded N 2 1 in DICTLINE (voc. -ie, gen. -ii only) → N 2 5, the class
+# of Lucius, Claudius, Vergilius (voc. -i; gen. -i, -ii).
+
+[[target]]
+lemma = "Constanti"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "Favoni"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "Honori"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "Ignati"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "Mercuri"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "Octavi"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "Theodosi"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[change]
+field = "decl_var"
+to = 5
+
+reason = """
+<<PJB: why the seven -ius names are moved from N 2 1 to N 2 5>>
+"""
+reason_short = "<<PJB: one-line reason>>"

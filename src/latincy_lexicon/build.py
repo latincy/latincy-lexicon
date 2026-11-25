@@ -326,20 +326,26 @@ def _apply_one_override(entries: list[dict], ovr: dict) -> None:
     ``decl_var`` to disambiguate homographs sharing (stem1, pos), and
     ``match = "all"`` to apply to every matching entry rather than the first
     (WW splits one word's senses across several continuation lines).
+    ``[target]`` may likewise be an array-of-tables (``[[target]]``): one
+    decision, with one reason, applied to several words (OVR-007).
     """
     ovr_id = ovr["id"]
-    target = ovr["target"]
+    target_specs = ovr["target"]
+    if isinstance(target_specs, dict):
+        target_specs = [target_specs]
 
-    matches = _find_entries(
-        entries, target["lemma"], target["pos"],
-        decl_which=target.get("decl_which"), decl_var=target.get("decl_var"),
-    )
-    if not matches:
-        raise ValueError(
-            f"{ovr_id}: target entry not found "
-            f"(lemma={target['lemma']!r}, pos={target['pos']!r})"
+    targets: list[dict] = []
+    for target in target_specs:
+        matches = _find_entries(
+            entries, target["lemma"], target["pos"],
+            decl_which=target.get("decl_which"), decl_var=target.get("decl_var"),
         )
-    targets = matches if target.get("match") == "all" else matches[:1]
+        if not matches:
+            raise ValueError(
+                f"{ovr_id}: target entry not found "
+                f"(lemma={target['lemma']!r}, pos={target['pos']!r})"
+            )
+        targets.extend(matches if target.get("match") == "all" else matches[:1])
 
     changes = ovr["change"]
     if isinstance(changes, dict):

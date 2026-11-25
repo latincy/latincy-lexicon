@@ -114,6 +114,8 @@ def test_edo_put_forth_is_third_conjugation(gen):
     ("Palatium", "Palatii"),  # place name (WW kind L): common-noun rule
     # personal names (WW kind N) keep -i at every period (Bennett §25.1)
     ("Claudius", "Claudi"), ("Pompeius", "Pompei"), ("Vergilius", "Vergili"),
+    # OVR-007: -ius names DICTLINE codes N 2 1, recoded N 2 5
+    ("Octavius", "Octavi"), ("Mercurius", "Mercuri"), ("Theodosius", "Theodosi"),
 ])
 def test_ius_genitive_matches_principal_parts(gen, lemma, gen_sg):
     clean = _cell(gen, lemma, "N", Case="Gen", Number="Sing")
@@ -128,6 +130,19 @@ def test_ius_contracted_genitive_kept_as_alternate(gen):
     assert allf == [("filii", False), ("fili", True)]
     # the vocative fili is unaffected
     assert ("fili", False) in _cell(gen, "filius", "N", Case="Voc", Number="Sing")
+
+
+@pytest.mark.parametrize("lemma,stem", [
+    ("Octavius", "Octavi"), ("Mercurius", "Mercuri"), ("Theodosius", "Theodosi"),
+    ("Constantius", "Constanti"), ("Honorius", "Honori"), ("Ignatius", "Ignati"),
+])
+def test_ovr_007_ius_names_decline_like_lucius(gen, lemma, stem):
+    """OVR-007: N 2 1 → N 2 5 gives voc. -i (was -ie) and gen. -i with -ii as the
+    alternate (was -ii only)."""
+    assert _cell(gen, lemma, "N", include_variants=True,
+                 Case="Voc", Number="Sing") == [(stem, False)]
+    assert _cell(gen, lemma, "N", include_variants=True,
+                 Case="Gen", Number="Sing") == [(stem, False), (stem + "i", True)]
 
 
 def test_personal_name_full_genitive_kept_as_alternate(gen):

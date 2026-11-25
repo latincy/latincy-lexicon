@@ -93,6 +93,26 @@ borrow_from = { lemma = "intelleg", pos = "V", decl_which = 3, decl_var = 1, fie
 A single `[change]` table (as in OVR-001/002) remains valid — it is treated as a
 one-element list.
 
+### Multiple targets in one override
+
+```toml
+[[target]]                          # array-of-tables, as for [[change]]
+lemma = "Octavi"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "Mercuri"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[change]                            # applied to every target
+field = "decl_var"
+to = 5
+```
+
 ## ID scheme
 
 - `OVR-001`, `OVR-002`, … monotonically assigned, never reused, never renumbered.

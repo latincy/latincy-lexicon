@@ -317,6 +317,51 @@ reason = "test"
         assert "_overrides" not in es[2]
 
 
+def test_apply_overrides_multi_target(tmp_path: Path) -> None:
+    """``[[target]]`` applies one change to several words; a missing one raises."""
+    body = """
+id = "OVR-T"
+date = 2026-11-25
+author = "test"
+status = "active"
+
+[[target]]
+lemma = "Octavi"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
+lemma = "{second}"
+pos = "N"
+
+[change]
+field = "decl_var"
+to = 5
+
+reason = "test"
+"""
+    def entries():
+        return [
+            _entry("Octavi", "N", "Octavius;", id=1, decl_which=2, decl_var=1),
+            _entry("Mercuri", "N", "Mercury;", id=2, decl_which=2, decl_var=1),
+            _entry("luci", "N", "pike;", id=3, decl_which=2, decl_var=1),
+        ]
+    ovr_dir = tmp_path / "ok"
+    ovr_dir.mkdir()
+    (ovr_dir / "OVR-T.toml").write_text(body.format(second="Mercuri").strip())
+    es = entries()
+    _apply_overrides(es, ovr_dir)
+    assert [e["decl_var"] for e in es] == [5, 5, 1]
+    assert [e["_overrides"][0]["id"] for e in es[:2]] == ["OVR-T", "OVR-T"]
+
+    bad_dir = tmp_path / "bad"
+    bad_dir.mkdir()
+    (bad_dir / "OVR-T.toml").write_text(body.format(second="Nemo").strip())
+    with pytest.raises(ValueError, match="Nemo"):
+        _apply_overrides(entries(), bad_dir)
+
+
 def test_apply_overrides_missing_dir_is_noop(tmp_path: Path) -> None:
     """If the overrides directory doesn't exist, build proceeds normally
     (for forks/repos that haven't adopted the layer yet)."""
