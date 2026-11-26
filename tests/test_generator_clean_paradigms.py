@@ -282,3 +282,89 @@ def test_volo_uniques_stay_with_volo_wish(gen):
     assert not {"vult", "vultis", "vis"} & by_class[(1, 1)]
     picked = {f.form for f in gen.generate("uolo", attested="uult")}
     assert "velle" in picked and "volare" not in picked
+
+
+# --- to_lookup_dict: lowercase twins of capitalized forms -------------------
+
+def test_lookup_lowercase_lemma_gets_both_spellings(gen):
+    """A lemma given in lowercase keeps the capitalized form and adds its
+    lowercase twin (0.13.0 coverage); the value is the lemma as given."""
+    table = gen.to_lookup_dict(["achilles"])
+    assert table["Achillem"] == "achilles"
+    assert table["achillem"] == "achilles"
+
+
+def test_lookup_capitalized_lemma_keeps_capitals_only_by_default(gen):
+    table = gen.to_lookup_dict(["Achilles"])
+    assert table["Achillem"] == "Achilles"
+    assert "achillem" not in table
+    assert table == gen.to_lookup_dict(["Achilles"], lowercase_keys=False)
+
+
+def test_lookup_lowercase_keys_forced_on_and_off(gen):
+    on = gen.to_lookup_dict(["Achilles"], lowercase_keys=True)
+    assert on["achillem"] == "Achilles" and on["Achillem"] == "Achilles"
+    off = gen.to_lookup_dict(["achilles"], lowercase_keys=False)
+    assert "achillem" not in off and off["Achillem"] == "achilles"
+    exact = {f.form for f in gen.generate("achilles", include_variants=True)}
+    assert set(off) == exact
+
+
+@pytest.mark.parametrize("name,word,form", [
+    ("marius", "mare", "mari"), ("lucius", "lux", "luci"),
+    ("servius", "servus", "servi"), ("claudius", "claudus", "claudi"),
+])
+def test_lookup_exact_form_beats_lowercased_name(gen, name, word, form):
+    """A form a listed lemma generates exactly keeps that lemma, in either
+    order; the name keeps its capitalized key."""
+    for order in ([name, word], [word, name]):
+        table = gen.to_lookup_dict(order)
+        assert table[form] == word
+        assert table[form.capitalize()] == name
+    # alone, the name is the only candidate for the lowercase key
+    assert gen.to_lookup_dict([name])[form] == name
+
+
+@pytest.mark.parametrize("order", [["achillas", "achilles"], ["achilles", "achillas"]])
+def test_lookup_twin_follows_its_capitalized_key(gen, order):
+    """Two lowercase-given names sharing a form: key and twin go to the first."""
+    table = gen.to_lookup_dict(order)
+    assert table["Achillis"] == order[0]
+    assert table["achillis"] == order[0]
+
+
+def test_lookup_deus_and_all_caps(gen):
+    """deus already generates its lowercase forms; twins add nothing. A stem
+    with non-initial capitals folds as a whole."""
+    assert (gen.to_lookup_dict(["deus"], lowercase_keys=False)
+            == gen.to_lookup_dict(["deus"])
+            == gen.to_lookup_dict(["deus"], lowercase_keys=True))
+    assert gen.to_lookup_dict(["spqr"]) == {"SPQR": "spqr", "spqr": "spqr"}
+    assert gen.to_lookup_dict(["SPQR"]) == {"SPQR": "SPQR"}
+
+
+def test_lookup_pos_filter_applies_to_twins(gen):
+    table = gen.to_lookup_dict(["claudius"], pos="N")
+    assert table["claudi"] == "claudius"
+    assert not gen.to_lookup_dict(["claudius"], pos="V")
+
+
+def test_lookup_twins_are_additive_over_the_lexicon(gen):
+    """Over every lemma: no exact key changes, and each added key is the
+    lowercase spelling of a capitalized key with the same lemma."""
+    lemmas = list(gen._lemma_index)
+    exact = gen.to_lookup_dict(lemmas, lowercase_keys=False)
+    default = gen.to_lookup_dict(lemmas)  # lemma keys are lowercase: all fold
+    sample = [k for k in lemmas if k.startswith("ach")]
+    assert (gen.to_lookup_dict(sample)
+            == gen.to_lookup_dict(sample, lowercase_keys=True))
+    assert all(default[k] == v for k, v in exact.items())
+    extra = set(default) - set(exact)
+    assert extra and all(k == k.lower() for k in extra)
+    sources: dict[str, set[str]] = {}
+    for k, v in exact.items():
+        if k != k.lower():
+            sources.setdefault(k.lower(), set()).add(v)
+    assert all(default[k] in sources.get(k, ()) for k in extra)
+    # every capitalized key has its lowercase spelling in the table
+    assert all(k.lower() in default for k in exact if k != k.lower())

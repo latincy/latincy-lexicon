@@ -22,6 +22,10 @@ Includes [0.13.1] below, which was not published separately.
   such as `capso` belongs to the whole lemma).
 - `Generator.from_payload(payload)`: build from an analyzer payload; used by
   `from_json` and `build_generator`.
+- `Generator.to_lookup_dict(..., lowercase_keys=None)`: a capitalized form also gets
+  its lowercase spelling as a key (`Achillem`, `achillem`). The default follows the
+  lemma as given: lowercase (`achilles`) yes, capitalized (`Achilles`) no, as in
+  0.13.0. `True` / `False` apply to every lemma.
 - Overrides: `[target] match = "all"` applies to every matching entry, not just
   the first.
 
@@ -67,6 +71,11 @@ Includes [0.13.1] below, which was not published separately.
   `Claudi` (was `claudi`, with `Claudi` an alternate). Only `deus` (stem `De`) is
   still split into lowercase standard + capitalized alternate; the allowlist moved
   to `principal_parts.LOWERCASE_DISPLAY_HEADWORDS`, shared with the build.
+- `to_lookup_dict`: the lowercase spelling of a capitalized form never takes a key
+  that a listed lemma generates exactly, in either list order: `["marius", "mare"]`
+  gives `mari` → `mare` (0.13.0: `marius`) and `Mari` → `marius`. Over all 35,559
+  lemmas, 9,229 capitalized keys get 7,956 lowercase keys; for the other 1,273 the
+  lowercase spelling is already a form (`luci` lux, `servi` servus, `claudi` claudus).
 - Verb cells with no clean form, freq A/B lemmas: 7,373 → 497 (rest: `futus`-type
   PPPs of sum compounds, class-8-only stubs, `eo` present participle). Non-verb:
   99 → 27. The participle, age/freq and per-cell shadowing changes take a

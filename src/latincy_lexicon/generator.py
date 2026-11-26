@@ -1096,13 +1096,26 @@ class Generator:
     # ------------------------------------------------------------------
 
     def to_lookup_dict(
-        self, lemmas: list[str], *, pos: str | None = None
+        self,
+        lemmas: list[str],
+        *,
+        pos: str | None = None,
+        lowercase_keys: bool | None = None,
     ) -> dict[str, str]:
         """Generate a flat form→lemma lookup dictionary.
 
         For each lemma, generates all inflected forms and maps each surface
-        form to its lemma. First-lemma-wins: if two lemmas produce the same
-        surface form, the first lemma in *lemmas* keeps the mapping.
+        form to its lemma, as given. The table is built in two tiers:
+
+        1. **Exact forms.** Every form :meth:`generate` returns. First lemma
+           wins: if two lemmas produce the same surface form, the first lemma
+           in *lemmas* keeps the mapping.
+        2. **Lowercase twins.** A form with a capital (``Achillem``, ``SPQR``)
+           also offers its lowercase spelling (``achillem``, ``spqr``) for the
+           same lemma. A twin never replaces an exact form of any lemma in
+           *lemmas*, whatever the order: with ``["marius", "mare"]``, ``Mari``
+           maps to ``marius`` and ``mari`` to ``mare``. Among twins, first
+           lemma wins.
 
         Uses ``include_variants=True`` so the lookup table stays exhaustive —
         archaic/rare/alternate surfaces are exactly what a form→lemma
@@ -1112,13 +1125,29 @@ class Generator:
         Args:
             lemmas: List of citation forms to generate.
             pos: Optional WW POS filter passed to :meth:`generate`.
+            lowercase_keys: Which lemmas contribute lowercase twins. ``None``
+                (default) follows the lemma as given: a lemma given in
+                lowercase (``achilles``) does, a capitalized one
+                (``Achilles``) does not. ``True``: every lemma. ``False``:
+                none (exact forms only).
 
         Returns:
             Dict mapping surface form strings to lemma strings.
         """
         result: dict[str, str] = {}
+        twins: dict[str, str] = {}
         for lemma in lemmas:
+            fold = (
+                not lemma[:1].isupper() if lowercase_keys is None
+                else lowercase_keys
+            )
             for f in self.generate(lemma, pos=pos, include_variants=True):
-                if f.form not in result:
-                    result[f.form] = f.lemma
+                result.setdefault(f.form, f.lemma)
+                if fold:
+                    low = f.form.lower()
+                    if low != f.form:
+                        twins.setdefault(low, f.lemma)
+        # Twins fill only the keys no listed lemma generates exactly.
+        for low, lemma in twins.items():
+            result.setdefault(low, lemma)
         return result

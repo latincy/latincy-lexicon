@@ -203,7 +203,7 @@ for entry in gen.lookup("pario"):
     forms = gen.generate_entry(entry, "pario")         # per-entry paradigm
 ```
 
-Every `Form` still carries the `alternate` flag, so a consumer can inspect or re-filter as needed. `to_lookup_dict()` uses the exhaustive set automatically, so form→lemma coverage stays maximal for NLP.
+Every `Form` still carries the `alternate` flag, so a consumer can inspect or re-filter as needed. `to_lookup_dict()` uses the exhaustive set automatically, so form→lemma coverage stays maximal for NLP. A capitalized form also gets its lowercase spelling as a key when the lemma is given in lowercase (`achilles` → `Achillem` and `achillem`); pass `lowercase_keys=True` or `False` to apply that to every lemma or to none. A lowercase spelling never replaces a form another listed lemma generates: with `["marius", "mare"]`, `mari` maps to `mare`.
 
 ## Acknowledgments
 
