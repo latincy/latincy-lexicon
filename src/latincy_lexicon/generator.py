@@ -490,12 +490,20 @@ class Generator:
                 # class is wrong (e.g. ``iusiurandum`` is stored N 2 1 but its
                 # entry ``jusjurand`` is N 2 2). The lemma headword is the real
                 # selector; the lemma_index lookup already pins the exact entry.
-                u["_source_entry_ids"] = {
-                    e["id"]
+                # When the named lemma has entries in the unique's own class,
+                # bind to those only: ``vult`` (V 6 2) belongs to volo "wish",
+                # not to its homograph volo "fly" (V 1 1).
+                named = [
+                    e
                     for lemma in override_lemmas
                     for e in self._lemma_index.get(normalize_latin(lemma), [])
                     if e["pos"] == key[0]
-                }
+                ]
+                same_class = [
+                    e for e in named
+                    if (e["decl_which"], e["decl_var"]) == (key[1], key[2])
+                ]
+                u["_source_entry_ids"] = {e["id"] for e in (same_class or named)}
             else:
                 u["_source_entry_ids"] = self._resolve_unique_source(u, entries_by_class)
             # Index by resolved source entry id (skip orphans with None).

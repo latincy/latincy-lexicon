@@ -164,6 +164,10 @@ def _build_pres_sys_endings():
 
 _PRES_SYS_ENDINGS = _build_pres_sys_endings()
 
+#: Present stems whose 3rd-conj 2sg imperative is the bare stem (A&G §182):
+#: dico, duco and their compounds (edic, adduc). facio (3rd-io) is handled apart.
+_SHORT_IMP_STEMS: tuple[str, ...] = ("dic", "duc")
+
 
 # ---------------------------------------------------------------------------
 # Discriminators (work in the UD-ish space above)
@@ -180,6 +184,16 @@ def _is_finite_alternate(
     # This is the robust discriminator — a pure stem-prefix test.
     if tense in _PERF_SYS_TENSES:
         return bool(perf_stem) and not form.startswith(perf_stem)
+    # 3rd-conj 2sg present active imperative: stem + e (rege, cape, confice),
+    # except the short forms of dico, duco and their compounds (dic, duc, educ)
+    # and of facio (fac), whose -e forms are archaic. WW builds a bare-stem form
+    # for every 3rd-conj verb (reg, cap), so both directions are checked here,
+    # including for 3rd-io verbs, whose consonant stem drops the -i (capi- → cap-).
+    if (conj == 3 and mood == "Imp" and tense == "Pres" and voice == "Act"
+            and person == "2" and number == "Sing" and pres_stem):
+        stem = pres_stem[:-1] if third_io else pres_stem
+        short = (pres_stem == "faci") if third_io else stem.endswith(_SHORT_IMP_STEMS)
+        return form != (stem if short else stem + "e")
     # Present-system ending validation catches wrong-conj/wrong-stem present
     # artefacts (audio's `audbam` for `audiebam`). Skipped for 3rd-io verbs
     # (WW V 3 1 with a present stem in -i): they build some present forms on

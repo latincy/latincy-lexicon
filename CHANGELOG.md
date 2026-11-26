@@ -99,13 +99,25 @@ Includes [0.13.1] below, which was not published separately.
   inflected form segments as one: `Medeam` → medeor "heal, cure", `Circe` →
   circus "race course", `Argus` → arguo, `Elide` → elido. For a `PROPN` token, a
   parse whose headword is not the lemma is now set aside when (1) Lewis & Short
-  has the lemma (L&S paths configured) or (2) the parse is a verb. The token then
+  has the lemma (L&S paths configured) or (2) the parse is a verb, participle or
+  supine (`Dictam` was "say, declare, state"). The token then
   takes a lemma-matching parse, else the L&S gloss, else no gloss; the other
   word's entry no longer leads `token._.lexicon`. Set-aside parses remain in
   `token._.ww`, last. Closed-class parses (PRON, PREP, CONJ, NUM, INTERJ) are
-  never set aside. On one 13,018-token edition (768 `PROPN`): 31 tokens change,
+  never set aside. On one 13,018-token edition (768 `PROPN`): 32 tokens change,
   none outside `PROPN`; 16 `PROPN` lemma/form pairs still take another headword's
   gloss, as before (mis-tagged common words: `Nauem` → navis, `Stygem` → Styx).
+- 3rd-conjugation 2sg imperative: `dic`, `duc`, `fac` and compounds (`adduc`,
+  `edic`) are standard, archaic `dice`, `duce`, `face` alternates (A&G §182). All
+  other 3rd-conjugation verbs, 3rd-io included, take stem + `e`; the bare stem WW
+  also builds is an alternate (`reg`, `cap`, `confic`). 0.14.0 drafts had the
+  reverse for `dico`/`duco` and listed `cap` as standard.
+- UNIQUES `vult`, `vultis`, `vis` belong to `volo` "wish" (V 6 2) only; they were
+  attached to `volo` "fly" (V 1 1) too, so `generate_entry` and
+  `generate(..., attested="uult")` returned `volare`, `volat`.
+- Overrides: `reason_short` written after the `[change]` table (all six bundled
+  overrides) was recorded as `""` in each entry's `_overrides`; it is now read
+  from there too.
 
 ### Known limits
 - Proper names without L&S paths: only verb parses are set aside; a noun or

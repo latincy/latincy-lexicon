@@ -256,3 +256,29 @@ def test_no_bare_endings_from_empty_stems(gen):
     for lemma, pos in (("abactus", "ADJ"), ("ambo", None)):
         forms = {f.form for f in gen.generate(lemma, pos=pos, include_variants=True)}
         assert not forms & {"or", "oris", "mus", "a", "ae", "is"}, lemma
+
+
+@pytest.mark.parametrize("lemma,standard,alternate", [
+    ("duco", "duc", "duce"), ("adduco", "adduc", "adduce"), ("edico", "edic", "edice"),
+    ("facio", "fac", "face"),
+    ("rego", "rege", "reg"), ("capio", "cape", "cap"), ("conficio", "confice", "confic"),
+])
+def test_third_conj_imperative_2sg(gen, lemma, standard, alternate):
+    """dic/duc/fac and compounds take the bare stem (A&G §182); every other
+    3rd-conj verb, 3rd-io included, takes stem + e. WW builds both shapes."""
+    cell = dict(_cell(gen, lemma, "V", include_variants=True, Mood="Imp",
+                      Tense="Pres", Voice="Act", Person="2", Number="Sing"))
+    assert cell.get(standard) is False
+    assert cell.get(alternate) is True
+
+
+def test_volo_uniques_stay_with_volo_wish(gen):
+    """vult/vultis/vis bind to volo "wish" (V 6 2), not to volo "fly" (V 1 1)."""
+    by_class = {
+        (e["decl_which"], e["decl_var"]): {f.form for f in gen.generate_entry(e, "uolo")}
+        for e in gen.lookup("uolo") if e["pos"] == "V"
+    }
+    assert {"vult", "vultis", "vis"} <= by_class[(6, 2)]
+    assert not {"vult", "vultis", "vis"} & by_class[(1, 1)]
+    picked = {f.form for f in gen.generate("uolo", attested="uult")}
+    assert "velle" in picked and "volare" not in picked
