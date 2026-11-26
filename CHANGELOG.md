@@ -110,8 +110,7 @@ Includes [0.13.1] below, which was not published separately.
 - 3rd-conjugation 2sg imperative: `dic`, `duc`, `fac` and compounds (`adduc`,
   `edic`) are standard, archaic `dice`, `duce`, `face` alternates (A&G §182). All
   other 3rd-conjugation verbs, 3rd-io included, take stem + `e`; the bare stem WW
-  also builds is an alternate (`reg`, `cap`, `confic`). 0.14.0 drafts had the
-  reverse for `dico`/`duco` and listed `cap` as standard.
+  also builds is an alternate (`reg`, `cap`, `confic`).
 - UNIQUES `vult`, `vultis`, `vis` belong to `volo` "wish" (V 6 2) only; they were
   attached to `volo` "fly" (V 1 1) too, so `generate_entry` and
   `generate(..., attested="uult")` returned `volare`, `volat`.
