@@ -17,6 +17,6 @@ field = "decl_which"
 to = 3
 
 reason = """
-Fixed handling of `edo, edere` and related forms because of inconsistency in WW handling; unrelated homographic forms are untouched.
+Fixed handling of `edo, edere` and related forms because of inconsistency in WW code; unrelated homographic forms are untouched.
 """
-reason_short = "Fixed handling of `edo, edere` and related forms because of inconsistency in WW handling; unrelated homographic forms are untouched."
+reason_short = "Fixed handling of `edo, edere` and related forms because of inconsistency in WW code; unrelated homographic forms are untouched."
