@@ -116,6 +116,7 @@ def test_edo_put_forth_is_third_conjugation(gen):
     ("Claudius", "Claudi"), ("Pompeius", "Pompei"), ("Vergilius", "Vergili"),
     # OVR-007: -ius names DICTLINE codes N 2 1, recoded N 2 5
     ("Octavius", "Octavi"), ("Mercurius", "Mercuri"), ("Theodosius", "Theodosi"),
+    ("Sulpicius", "Sulpici"),  # also recoded kind P → N, which gives -i
 ])
 def test_ius_genitive_matches_principal_parts(gen, lemma, gen_sg):
     clean = _cell(gen, lemma, "N", Case="Gen", Number="Sing")
@@ -135,6 +136,7 @@ def test_ius_contracted_genitive_kept_as_alternate(gen):
 @pytest.mark.parametrize("lemma,stem", [
     ("Octavius", "Octavi"), ("Mercurius", "Mercuri"), ("Theodosius", "Theodosi"),
     ("Constantius", "Constanti"), ("Honorius", "Honori"), ("Ignatius", "Ignati"),
+    ("Sulpicius", "Sulpici"),
 ])
 def test_ovr_007_ius_names_decline_like_lucius(gen, lemma, stem):
     """OVR-007: N 2 1 → N 2 5 gives voc. -i (was -ie) and gen. -i with -ii as the
@@ -143,6 +145,18 @@ def test_ovr_007_ius_names_decline_like_lucius(gen, lemma, stem):
                  Case="Voc", Number="Sing") == [(stem, False)]
     assert _cell(gen, lemma, "N", include_variants=True,
                  Case="Gen", Number="Sing") == [(stem, False), (stem + "i", True)]
+
+
+def test_ovr_007_records_only_the_changes_made():
+    """OVR-007 lists two changes; an entry already kind N records only the class
+    change. Sulpicius (DICTLINE kind P) records both."""
+    lex = build_lexicon(use_cache=False)
+    def fields(key):
+        (entry,) = [e for e in lex[key] if e["pos"] == "N" and e["decl_var"] == 5]
+        return [(r["field"], r["original_value"]) for r in entry["_overrides"]
+                if r["id"] == "OVR-007"]
+    assert fields("octauius") == [("decl_var", 1)]
+    assert fields("sulpicius") == [("decl_var", 1), ("noun_kind", "P")]
 
 
 def test_personal_name_full_genitive_kept_as_alternate(gen):

@@ -394,6 +394,11 @@ def _apply_one_change(
         )
 
     original = target_entry.get(field)
+    # A value that is already right is not a change: write nothing and record
+    # nothing, so one override can list targets that need different subsets of
+    # its changes (OVR-007: only Sulpicius needs ``noun_kind``).
+    if original == new_value:
+        return
     target_entry[field] = new_value
     date_val = ovr.get("date")
     date_str = date_val.isoformat() if hasattr(date_val, "isoformat") else str(date_val)

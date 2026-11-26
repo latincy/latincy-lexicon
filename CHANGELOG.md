@@ -29,7 +29,8 @@ Includes [0.13.1] below, which was not published separately.
 - Overrides: `[target] match = "all"` applies to every matching entry, not just
   the first.
 - Overrides: `[[target]]` (array-of-tables) applies one change to several words
-  under one ID and reason.
+  under one ID and reason. A change whose value an entry already has is skipped
+  and leaves no `_overrides` record.
 
 ### Changed
 - **`whitakers_words`: `ls_index_path` no longer opts out of the bundled lexicon +
@@ -106,13 +107,14 @@ Includes [0.13.1] below, which was not published separately.
 - `edo` "put forth" was coded V 1 1 in DICTLINE (`edabat`, `edare`). Override
   OVR-006 (`src/latincy_lexicon/data/overrides/OVR-006-edo-emit-conjugation.toml`)
   recodes all seven entries to V 3 1 (`edebat`, `edere`). Citation unchanged.
-- Seven -ius names were coded N 2 1 in DICTLINE: `Octavius`, `Mercurius`,
-  `Theodosius`, `Constantius`, `Honorius`, `Ignatius`, `Favonius` (voc. `Octavie`,
-  gen. `Octavii` only). Override OVR-007
+- Eight -ius names were coded N 2 1 in DICTLINE: `Octavius`, `Mercurius`,
+  `Theodosius`, `Constantius`, `Honorius`, `Ignatius`, `Favonius`, `Sulpicius`
+  (voc. `Octavie`, gen. `Octavii` only). Override OVR-007
   (`src/latincy_lexicon/data/overrides/OVR-007-ius-names-declension.toml`) recodes
   them N 2 5, as `Lucius`, `Claudius`: voc. `Octavi`, gen. `Octavi` with `Octavii`
-  alternate; citation `Mercurius, Mercuri, m.` (was `Mercurii`). Personal names
-  taking `-i`: 40 → 47.
+  alternate; citation `Mercurius, Mercuri, m.` (was `Mercurii`). `Sulpicius`, coded
+  noun kind P (person), is also recoded kind N (name), which is what selects the
+  `-i` genitive. Personal names taking `-i`: 40 → 48.
 - **`whitakers_words` glossed proper names as unrelated words** when the
   inflected form segments as one: `Medeam` → medeor "heal, cure", `Circe` →
   circus "race course", `Argus` → arguo, `Elide` → elido. For a `PROPN` token, a

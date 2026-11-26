@@ -362,6 +362,60 @@ reason = "test"
         _apply_overrides(entries(), bad_dir)
 
 
+def test_apply_overrides_skips_change_already_in_place(tmp_path: Path) -> None:
+    """A change whose value the entry already has writes nothing and records
+    nothing, so targets may need different subsets of one override's changes."""
+    body = """
+id = "OVR-T"
+date = 2026-11-25
+author = "test"
+status = "active"
+
+[[target]]
+lemma = "Octavi"
+pos = "N"
+
+[[target]]
+lemma = "Sulpici"
+pos = "N"
+
+[[change]]
+field = "decl_var"
+to = 5
+
+[[change]]
+field = "noun_kind"
+to = "N"
+
+reason = "test"
+reason_short = "short"
+"""
+    es = [
+        _entry("Octavi", "N", "Octavius;", id=1, decl_which=2, decl_var=1, noun_kind="N"),
+        _entry("Sulpici", "N", "Sulpicius;", id=2, decl_which=2, decl_var=1, noun_kind="P"),
+        _entry("Luci", "N", "Lucius;", id=3, decl_which=2, decl_var=5, noun_kind="N"),
+    ]
+    ovr_dir = tmp_path / "overrides"
+    ovr_dir.mkdir()
+    (ovr_dir / "OVR-T.toml").write_text(body.strip())
+    _apply_overrides(es, ovr_dir)
+    assert [(e["decl_var"], e["noun_kind"]) for e in es] == [(5, "N"), (5, "N"), (5, "N")]
+    assert [r["field"] for r in es[0]["_overrides"]] == ["decl_var"]
+    assert [(r["field"], r["original_value"]) for r in es[1]["_overrides"]] == [
+        ("decl_var", 1), ("noun_kind", "P"),
+    ]
+    assert all(r["reason_short"] == "short" for e in es[:2] for r in e["_overrides"])
+
+    # a target that needs none of the changes is left without a record
+    (ovr_dir / "OVR-T.toml").write_text(body.replace("Sulpici", "Luci").strip())
+    es2 = [
+        _entry("Octavi", "N", "Octavius;", id=1, decl_which=2, decl_var=1, noun_kind="N"),
+        _entry("Luci", "N", "Lucius;", id=3, decl_which=2, decl_var=5, noun_kind="N"),
+    ]
+    _apply_overrides(es2, ovr_dir)
+    assert "_overrides" not in es2[1]
+
+
 def test_apply_overrides_missing_dir_is_noop(tmp_path: Path) -> None:
     """If the overrides directory doesn't exist, build proceeds normally
     (for forks/repos that haven't adopted the layer yet)."""

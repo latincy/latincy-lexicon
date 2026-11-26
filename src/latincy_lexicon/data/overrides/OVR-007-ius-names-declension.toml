@@ -54,11 +54,18 @@ pos = "N"
 decl_which = 2
 decl_var = 1
 
-[change]
+# Two changes. A change whose value an entry already has is skipped (no record):
+# the other seven names are already kind N, so only Sulpicius (coded kind P,
+# "person") takes the second one. Kind N is what gives the genitive in -i.
+[[change]]
 field = "decl_var"
 to = 5
 
+[[change]]
+field = "noun_kind"
+to = "N"
+
 reason = """
-<<PJB: why the seven -ius names are moved from N 2 1 to N 2 5>>
+<<PJB: why the eight -ius names are moved from N 2 1 to N 2 5>>
 """
 reason_short = "<<PJB: one-line reason>>"

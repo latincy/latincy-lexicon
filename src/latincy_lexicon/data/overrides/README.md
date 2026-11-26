@@ -113,6 +113,13 @@ field = "decl_var"
 to = 5
 ```
 
+### Changes already in place are skipped
+
+A change whose value the target entry already has writes nothing and adds no
+`_overrides` record. Targets of one override may therefore need different subsets
+of its changes: OVR-007 sets `decl_var` and `noun_kind` on eight names, and only
+`Sulpicius` (coded kind `P`) takes the second.
+
 ## ID scheme
 
 - `OVR-001`, `OVR-002`, … monotonically assigned, never reused, never renumbered.
