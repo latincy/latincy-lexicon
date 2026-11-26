@@ -43,6 +43,12 @@ decl_which = 2
 decl_var = 1
 
 [[target]]
+lemma = "Sulpici"
+pos = "N"
+decl_which = 2
+decl_var = 1
+
+[[target]]
 lemma = "Theodosi"
 pos = "N"
 decl_which = 2
