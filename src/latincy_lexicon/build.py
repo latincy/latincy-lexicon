@@ -526,8 +526,36 @@ def _patch_sum_inflections(inflections: list[dict]) -> None:
         })
 
 
+def _swap_qu_neuter_plural_endings(inflections: list[dict]) -> None:
+    """Swap the NOM/ACC P N endings of PRON 1 8 (`-ae`) and 1 9 (`-a`).
+
+    INFLECTS labels 1 8 `-ae` "usual" and 1 9 `-a` "used with ali- prefix",
+    but DICTLINE codes the other way round: the relative, interrogative and
+    "whoever" qu- entries and the PACK entries of quaedam / quaecumque /
+    quaeque are 1 9, while `aliqu` and the indefinite "anyone" (`si qua`)
+    are 1 8. As shipped, the relative's neuter plural came out `qua`, never
+    `quae`, and `aliqu` gave `aliquae`. Idempotent.
+    """
+    rows = {
+        dv: [r for r in inflections
+             if r["pos"] == "PRON" and r["decl_which"] == 1 and r["decl_var"] == dv
+             and r["case_val"] in ("NOM", "ACC") and r["number"] == "P"
+             and r["gender"] == "N"]
+        for dv in (8, 9)
+    }
+    if not (rows[8] and rows[9]):
+        return
+    if {r["ending"] for r in rows[8]} != {"ae"} or {r["ending"] for r in rows[9]} != {"a"}:
+        return
+    for r in rows[8]:
+        r["ending"] = "a"
+    for r in rows[9]:
+        r["ending"] = "ae"
+
+
 def _patch_pronoun_inflections(inflections: list[dict]) -> None:
     """Add missing NOM.S.M/F endings for demonstrative pronouns."""
+    _swap_qu_neuter_plural_endings(inflections)
     for inf in inflections:
         if (inf["pos"] == "PRON" and inf["decl_which"] == 6 and inf["decl_var"] == 1
                 and inf["case_val"] == "NOM" and inf["number"] == "S"

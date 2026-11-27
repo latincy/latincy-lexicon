@@ -168,12 +168,34 @@ Includes [0.13.1] below, which was not published separately.
   case, number and gender (`cuiusdam` gen. sg. `quidam`; `quendam`, `quorundam`
   with `m` → `n`). The plain `qui` parse is dropped, except for `-que`, which stays
   the enclitic too (`quaeque` "and which"). `-nam` and `-cum` are unchanged.
-  Ritchie's: 45 tokens change, all in these three lemmas (`quidam` ×40 "who" →
-  "certain").
+  `quidam` ×40 "who" → "certain".
 - ADDONS parser: a tackon's meaning line, which starts with `TACKON` or `PACKON`,
   was read as a new tackon. This made tackons of `w/hic`, `with`, `of`, `!`,
   `w/gen` and others, and left the real tackons without a meaning. 29 tackons
   now, each with its meaning.
+- **Pronoun headwords were bare stems** for 98 DICTLINE entries: `qu` (84), `aliqu`,
+  `h`, `ist`, `i`. These were lemmas in `token._.ww`, keys in the lexicon and in
+  `Generator` (`generate("qu")`). Now `qui` (relative, adjectival), `quis`
+  (interrogative, substantive indefinite), `aliquis` / `aliqui`, `hic`, `iste`,
+  `idem`. `hic` had only the adverb in the lexicon; its pronoun entry was under `h`.
+- DICTLINE's PACK entries (`(w/-dam) certain`, `(w/-que) each`, ...) were keyed `qu`,
+  `qui` and `quis`, so `qui` carried senses of `quilibet` and `quicumque`. They are
+  keyed by their compound now (`quidam`, `quisque`, `quisnam`, `quinam`, ...), and
+  the `(w/-...)` prefix is dropped from PRON / PACK meanings, `idem` included
+  ("same, the same", was "(w/-dem ONLY, idem, eadem, idem) same"). `quinam` and
+  `quisnam` are new lexicon keys.
+- Analyzer: `idem` parses (`i` + `-dem`; the base was required to have two
+  letters); `quisnam` / `quaenam` parse as `quisnam`.
+- INFLECTS PRON 1 8 / 1 9 neuter plural endings are swapped in the build: DICTLINE
+  codes the relative and interrogative `qu-` entries 1 9 and `aliqu` 1 8, so the
+  relative's neuter plural was `qua` and never `quae`, and `aliqu` gave `aliquae`.
+- `Parse.pronoun_kind` (and `token._.ww[i]["pronoun_kind"]`): REL, INTERR, INDEF,
+  ADJECT, ... from DICTLINE. Among one lemma's parses of equal frequency the
+  analyzer orders relative, interrogative, then adjectival and indefinite: `qua`
+  "who" (was "anyone/anybody/anything").
+- With the PACKON change above, Ritchie's: 76 tokens change against the previous
+  candidate, all in pronouns: `quidam` ×40, `idem` ×15, `qua` ×15, `quisque` ×3,
+  `quisquam` ×2, `quonam`.
 - The `quivis` lexicon entry (added for PACKON pronouns) was keyed `quivis`, so
   the lemma `quiuis` did not find it. Keyed `quiuis` now, like every other entry.
 - The four analyzer and ranking fixes above change 150 of 13,018 token glosses on

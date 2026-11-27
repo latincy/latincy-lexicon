@@ -159,3 +159,40 @@ def test_pronoun_lexicon_entries_under_their_lemmas():
             assert not any(g.startswith("(w/-") for g in e["glosses"]), (key, e["glosses"])
     assert not [e for e in lexicon["qui"] if e["pos"] == "PACK"
                 and not e["glosses"][0].startswith("only ABL with whom")]
+
+
+# --- qu- neuter plural (INFLECTS 1 8 / 1 9 endings swapped to match DICTLINE) ----------
+
+
+def _neut_pl_nom(analyzer, form):
+    return {(p.lemma, p.pronoun_kind) for p in analyzer.analyze(form)
+            if p.pos == "PRON" and p.case == "NOM" and p.number == "P" and p.gender == "N"}
+
+
+def test_relative_neuter_plural_is_quae_not_qua(analyzer):
+    assert ("qui", "REL") in _neut_pl_nom(analyzer, "quae")
+    assert ("qui", "REL") not in _neut_pl_nom(analyzer, "qua")
+    assert ("quis", "INTERR") in _neut_pl_nom(analyzer, "quae")
+
+
+def test_indefinite_neuter_plural_qua_stays(analyzer):
+    # si qua, aliqua
+    assert ("quis", "INDEF") in _neut_pl_nom(analyzer, "qua")
+    assert ("aliquis", "INDEF") in _neut_pl_nom(analyzer, "aliqua")
+
+
+def test_relative_gloss_wins_ties_by_kind(nlp):
+    for word, morph in [
+        ("quae", "Case=Nom|Gender=Neut|Number=Plur"),
+        ("qua", "Case=Abl|Gender=Fem|Number=Sing"),
+        ("quem", "Case=Acc|Gender=Masc|Number=Sing"),
+    ]:
+        doc = Doc(nlp.vocab, words=[word], lemmas=["qui"], pos=["PRON"], morphs=[morph])
+        assert nlp(doc)[0]._.gloss == "who", word
+
+
+def test_idem_parses_and_glosses(analyzer, nlp):
+    assert ("idem", "PRON") in _lemmas(analyzer, "idem")
+    doc = Doc(nlp.vocab, words=["idem"], lemmas=["idem"], pos=["DET"],
+              morphs=["Case=Nom|Gender=Masc|Number=Sing"])
+    assert nlp(doc)[0]._.gloss.startswith("same")
