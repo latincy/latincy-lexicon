@@ -66,6 +66,6 @@ field = "noun_kind"
 to = "N"
 
 reason = """
-<<PJB: why the eight -ius names are moved from N 2 1 to N 2 5>>
+Fixed declension of the -ius names `Constantius`, `Favonius`, `Honorius`, `Ignatius`, `Mercurius`, `Octavius`, `Sulpicius` and `Theodosius` because of inconsistency in WW code: they are coded N 2 1, while `Lucius`, `Claudius` and `Vergilius` are N 2 5. Vocative and genitive are now `-i` (`Octavi`), with `-ii` kept as an alternate; `Sulpicius` is also recoded from kind P to N, which the `-i` genitive requires.
 """
-reason_short = "<<PJB: one-line reason>>"
+reason_short = "Moved eight -ius names from N 2 1 to N 2 5 (voc., gen. `-i`) to match `Lucius`, `Claudius`, `Vergilius`; `Sulpicius` also recoded kind P to N."
