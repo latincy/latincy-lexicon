@@ -15,6 +15,7 @@ Both support POS-aware ranking when an upstream tagger is present.
 """
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
@@ -949,6 +950,18 @@ _DEP_TO_CASE = {
 }
 
 
+@lru_cache(maxsize=8192)
+def _is_plural_only(meaning: str) -> bool:
+    """True when the first sense of a WW meaning carries the marker ``(pl.)``.
+
+    WW puts ``(pl.)`` on a sense that belongs to the plural: ``liberi``
+    "children (pl.)", ``lecti`` "chosen/picked/selected men (pl.)". Looser
+    markers (``(usu. pl.)``, ``(often pl.)``) do not count.
+    """
+    parts = split_glosses(meaning) if meaning else []
+    return bool(parts) and "(pl.)" in parts[0]
+
+
 def _rank_by_context(parse_dicts: list, token: Token) -> list:
     """Rank WW parses using all available LatinCy upstream signals.
 
@@ -958,6 +971,7 @@ def _rank_by_context(parse_dicts: list, token: Token) -> list:
       3. Dep label      (weight 1) — syntactic role → expected case
       4. NER context    (weight 1) — entity label suggests proper noun / place / group
       5. Frequency      (weight 0.5) — WW dictionary frequency as tiebreaker
+      6. Plural-only    (weight -1) — a sense WW marks "(pl.)" on a singular token
 
     POS is already handled by the partition step (hard filter).
     """
@@ -1024,6 +1038,12 @@ def _rank_by_context(parse_dicts: list, token: Token) -> list:
 
         # 5. Frequency (weight 0.5)
         score += _FREQ_SCORE.get(p.get("freq", "X"), 0.3) * 0.5
+
+        # 6. Plural-only sense on a singular token (weight -1). More than the
+        # whole frequency range (0.45), less than a lemma match: singular
+        # `liber` is "book" (freq D), not "children (pl.)" (freq A).
+        if expected_morph.get("number") == "S" and _is_plural_only(p.get("meaning", "")):
+            score -= 1.0
 
         scored.append((-score, p))
 

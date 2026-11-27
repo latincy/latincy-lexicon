@@ -179,3 +179,48 @@ def test_gloss_is_the_frequent_word(nlp, word, lemma, pos, morph, gloss_start):
 def test_parse_dicts_carry_entry_age(nlp):
     token = _token(nlp, "caelo", "caelum", "NOUN", "Case=Abl|Gender=Neut|Number=Sing")
     assert {p["age"] for p in token._.ww if p["lemma"] == "caelus"} == {"B"}
+
+
+# --- plural-only senses ------------------------------------------------------------------
+
+SING_M = "Case={}|Gender=Masc|Number=Sing"
+PLUR_M = "Case={}|Gender=Masc|Number=Plur"
+
+
+@pytest.mark.parametrize(
+    ("word", "lemma", "pos", "morph", "gloss_start"),
+    [
+        # WW: `liber` "children (pl.)" freq A, `liber` "book" freq D.
+        ("liber", "liber", "NOUN", SING_M.format("Nom"), "book"),
+        ("liberi", "liber", "NOUN", PLUR_M.format("Nom"), "children (pl.)"),
+        # `lectus` "chosen men (pl.)" and `lectus` "bed", both freq B.
+        ("lectum", "lectus", "NOUN", SING_M.format("Acc"), "bed, couch"),
+        # `procer` "nobles (pl.)" freq B, "great man" freq D.
+        ("procer", "procer", "NOUN", SING_M.format("Nom"), "great man"),
+        ("proceres", "procer", "NOUN", PLUR_M.format("Nom"), "nobles (pl.)"),
+        ("suum", "suus", "DET", SING_M.format("Acc"), "his/one's (own)"),
+    ],
+)
+def test_singular_token_does_not_take_a_plural_only_sense(
+    nlp, word, lemma, pos, morph, gloss_start
+):
+    gloss = _token(nlp, word, lemma, pos, morph)._.gloss
+    assert gloss is not None and gloss.startswith(gloss_start), gloss
+
+
+def test_plural_only_sense_stays_when_number_is_unknown_or_it_is_the_only_one(nlp):
+    # No Number on the token: nothing to hold against the "(pl.)" sense.
+    assert _token(nlp, "liber", "liber", "NOUN")._.gloss == "children (pl.)"
+    # `arma` has no singular sense to prefer.
+    arma = _token(nlp, "armum", "arma", "NOUN", "Case=Acc|Gender=Neut|Number=Sing")
+    assert arma._.gloss is not None
+
+
+def test_looser_number_markers_are_not_plural_only():
+    from latincy_lexicon.spacy import _is_plural_only
+
+    assert _is_plural_only("children (pl.);")
+    assert _is_plural_only("nobles (pl.), chiefs, princes; leading men;")
+    assert not _is_plural_only("mystery, secret service/rite/worship (usu. pl.); secret;")
+    assert not _is_plural_only("book, volume; inner bark of a tree; (pl.) records;")
+    assert not _is_plural_only("")
