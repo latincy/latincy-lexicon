@@ -84,6 +84,10 @@ class Parse:
     stem_key: int = 0
     ending: str = ""
     stem_used: str = ""
+    # Dictionary word behind the parse: the id of the DICTLINE entry, or of its
+    # main entry for a continuation line (meaning starting with "|"). ``None``
+    # for UNIQUES. Internal: keeps same-spelled words apart when deduplicating.
+    word_id: int | None = None
 
     def to_dict(self) -> dict:
         d = {
@@ -233,9 +237,14 @@ class Analyzer:
         # `ending` is lowercased at the build-time trust boundary
         # (build.py::_export_analyzer, db/loader.py consumes pre-lowercased
         # parser output), so no per-row .lower() is needed here.
+        #
+        # Every lookup key (ending, unique form, enclitic, stem) is stored in
+        # normalized spelling (v→u, j→i, lowercase) and looked up with the
+        # normalized form, so `uenus`, `venus`, `VENVS` and `iam`, `jam` reach
+        # the same entries whatever convention the text uses.
         self._endings: dict[str, list[dict]] = {}
         for r in inflections:
-            self._endings.setdefault(r["ending"], []).append(r)
+            self._endings.setdefault(normalize_latin(r["ending"]), []).append(r)
 
         if "" not in self._endings:
             self._endings[""] = []
@@ -244,13 +253,14 @@ class Analyzer:
         # for the same reason as `ending` above.
         self._uniques: dict[str, list[dict]] = {}
         for r in uniques:
-            self._uniques.setdefault(r["form"], []).append(r)
+            self._uniques.setdefault(normalize_latin(r["form"]), []).append(r)
 
-        # Tackons for enclitic stripping
-        self._tackons = tackons
+        # Tackons for enclitic stripping (order kept, repeats dropped)
+        self._tackons = list(dict.fromkeys(normalize_latin(t) for t in tackons))
 
         # Stem index: (pos, decl_which, decl_var, stem_key) → stem_value → list[entry]
         self._stems: dict[tuple, dict[str, list[dict]]] = {}
+        self._word_ids = self._group_continuations(entries)
         for entry in entries:
             pos = entry["pos"]
             dw = entry["decl_which"]
@@ -259,7 +269,7 @@ class Analyzer:
                      3: entry["stem3"], 4: entry["stem4"]}
             for sk, sv in stems.items():
                 if sv and sv != "zzz":
-                    sv_lower = sv.lower()
+                    sv_lower = normalize_latin(sv)
                     seen_keys: set[tuple] = set()
                     for p in self._pos_variants(pos, sk):
                         for d_which in (dw, 0):
@@ -279,22 +289,34 @@ class Analyzer:
         # Headword cache: entry_id → normalized headword
         self._headwords = headwords
 
-    def _lookup_stem(self, pos: str, dw: int, dv: int, sk: int, stem: str) -> list[dict]:
-        """Look up a stem, trying multiple key combinations and v/u variants."""
-        # Generate v/u variants of the stem
-        stem_variants = {stem}
-        # Try replacing each 'u' with 'v' individually and all at once
-        if "u" in stem:
-            stem_variants.add(stem.replace("u", "v"))
-        if "v" in stem:
-            stem_variants.add(stem.replace("v", "u"))
+    @staticmethod
+    def _group_continuations(entries: list[dict]) -> dict[int, int]:
+        """Map each entry id to the id of the dictionary word it belongs to.
 
-        for sv in stem_variants:
-            for d_var in (dv, 0):
-                key = (pos, dw, d_var, sk)
-                entries = self._stems.get(key, {}).get(sv, [])
-                if entries:
-                    return entries
+        DICTLINE continues a long meaning on further lines that repeat the
+        stems and start the meaning with ``|``. Such a line is the same word
+        as the nearest main line before it with the same stems and class; any
+        other entry is its own word, however it is spelled (``caelum`` "sky"
+        and ``caelum`` "chisel" are two). A continuation with no main line
+        before it starts a word that later continuations join.
+        """
+        word_ids: dict[int, int] = {}
+        latest: dict[tuple, int] = {}
+        for e in entries:
+            signature = (e["stem1"], e["stem2"], e["stem3"], e["stem4"],
+                         e["pos"], e["decl_which"], e["decl_var"])
+            if (e.get("meaning") or "").startswith("|") and signature in latest:
+                word_ids[e["id"]] = latest[signature]
+            else:
+                word_ids[e["id"]] = latest[signature] = e["id"]
+        return word_ids
+
+    def _lookup_stem(self, pos: str, dw: int, dv: int, sk: int, stem: str) -> list[dict]:
+        """Look up a stem (normalized spelling) under its key, then variant 0."""
+        for d_var in (dv, 0):
+            entries = self._stems.get((pos, dw, d_var, sk), {}).get(stem, [])
+            if entries:
+                return entries
         return []
 
     def lemmas_equivalent(self, lemma_a: str, lemma_b: str) -> bool:
@@ -347,12 +369,13 @@ class Analyzer:
         has_macr = _has_macrons(form)
         form_base = _strip_macrons(form) if has_macr else form
         form_lower = form_base.lower()
+        form_key = normalize_latin(form_base)
 
         parses: list[Parse] = []
 
         # 1. Check uniques first
-        if form_lower in self._uniques:
-            for u in self._uniques[form_lower]:
+        if form_key in self._uniques:
+            for u in self._uniques[form_key]:
                 parses.append(Parse(
                     form=form,
                     lemma=form_lower,
@@ -373,7 +396,7 @@ class Analyzer:
 
         # 3. Try after stripping enclitics
         for tackon in self._tackons:
-            if form_lower.endswith(tackon) and len(form_lower) > len(tackon) + 1:
+            if form_key.endswith(tackon) and len(form_lower) > len(tackon) + 1:
                 base = form_lower[:-len(tackon)]
                 parses.extend(self._try_splits(form, base))
 
@@ -381,7 +404,9 @@ class Analyzer:
         seen: set[tuple] = set()
         unique_parses: list[Parse] = []
         for p in parses:
-            key = (p.lemma, p.pos, p.case, p.number, p.gender,
+            # `word_id` keeps same-spelled words apart: without it the second
+            # of `caelum` "chisel" / `caelum` "sky" was dropped as a duplicate.
+            key = (p.lemma, p.word_id, p.pos, p.case, p.number, p.gender,
                    p.tense, p.voice, p.mood, p.person)
             if key not in seen:
                 seen.add(key)
@@ -445,21 +470,27 @@ class Analyzer:
     def _try_splits(self, original_form: str, form_lower: str) -> list[Parse]:
         """Try all possible stem+ending splits of a form."""
         parses: list[Parse] = []
+        # Lookups use the normalized spelling; `stem_used` and `ending` report
+        # the form as typed. Normalization is one character for one, so the
+        # split points line up.
+        form_key = normalize_latin(form_lower)
 
         # Try every split point: ending can be 0 to len(form) characters
         for i in range(len(form_lower), -1, -1):
             candidate_stem = form_lower[:i]
             candidate_ending = form_lower[i:]
+            stem_key_norm = form_key[:i]
+            ending_key = form_key[i:]
 
             if not candidate_stem:
                 # Empty stems only valid for V 5.1 (sum/esse)
                 # Skip unless the full form is a known V 5.1 ending
                 if not any(infl["pos"] == "V" and infl["decl_which"] == 5
-                           for infl in self._endings.get(candidate_ending, [])):
+                           for infl in self._endings.get(ending_key, [])):
                     continue
 
             # Look up the ending in inflections
-            infl_matches = self._endings.get(candidate_ending, [])
+            infl_matches = self._endings.get(ending_key, [])
             if not infl_matches and candidate_ending != "":
                 continue
 
@@ -474,7 +505,7 @@ class Analyzer:
                 sk = infl["stem_key"]
 
                 # Look up stem in dict_entries, trying both u-space and v-space
-                stem_entries = self._lookup_stem(pos, dw, dv, sk, candidate_stem)
+                stem_entries = self._lookup_stem(pos, dw, dv, sk, stem_key_norm)
 
                 for entry in stem_entries:
                     lemma = self._headwords.get(entry["id"], candidate_stem)
@@ -509,12 +540,14 @@ class Analyzer:
                         comparison=infl.get("comparison", "X"),
                         verb_kind=entry.get("verb_kind") or "X",
                         noun_kind=entry.get("noun_kind") or "X",
-                        age=entry.get("freq", "X"),  # entry freq, not inflection freq
+                        # Both from the dictionary entry, not the inflection row.
+                        age=entry.get("age", "X"),
                         freq=entry.get("freq", "X"),
                         meaning=entry.get("meaning", ""),
                         stem_key=sk,
                         ending=candidate_ending,
                         stem_used=candidate_stem,
+                        word_id=self._word_ids.get(entry["id"], entry["id"]),
                     ))
 
         return parses
