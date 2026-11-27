@@ -170,48 +170,35 @@ def _parse_suffix(lines: list[str], i: int) -> tuple[Addon | None, int]:
 
 
 def _parse_tackon(lines: list[str], i: int) -> tuple[Addon | None, int]:
-    """Parse a TACKON entry."""
-    line = lines[i].strip()
-    tokens = line.split()
+    """Parse a TACKON entry: three non-comment lines.
+
+    ``TACKON fix`` / POS spec (or ``X``) / meaning. The meaning line itself
+    often starts with ``TACKON`` or ``PACKON`` (``TACKON w/hic this;``,
+    ``PACKON w/qui => certain; ...``); it belongs to this entry and is never a
+    new one. Reading it as a new entry made tackons of ``w/hic``, ``with``,
+    ``of``, ``!`` and dropped the real entry's meaning.
+    """
+    tokens = lines[i].strip().split()
     fix = tokens[1] if len(tokens) > 1 else ""
-
-    # Check for inline meaning (TACKON fix \n spec \n TACKON meaning_continuation)
-    # Some tackons have meaning on the same line as the TACKON keyword
-    # e.g. "TACKON w/hic this?   (hic + ce + ne (enclitic));"
-    if len(tokens) > 2 and not tokens[1].startswith(("PREFIX", "SUFFIX", "TACKON")):
-        # Check if there's a meaning embedded after the fix on this line
-        pass
-
     i += 1
 
-    # Next non-comment line: POS spec or X
     i = _skip_comments(lines, i)
     if i >= len(lines):
         return None, i
-
-    spec_line = lines[i].strip()
-
-    # Check if this is actually a continuation/meaning line (starts with TACKON)
-    if spec_line.startswith("TACKON"):
-        # This was an inline entry — the meaning was on a following TACKON line
-        # Return what we have and let the next iteration handle the new TACKON
-        return Addon(addon_type=AddonType.TACKON, fix=fix), i
-
+    spec_tokens = lines[i].strip().split()
     from_pos = PartOfSpeech.X
-    spec_tokens = spec_line.split()
     if spec_tokens and spec_tokens[0] != "X":
         from_pos = _safe_pos(spec_tokens[0])
     i += 1
 
-    # Next non-comment line: meaning
     i = _skip_comments(lines, i)
     if i >= len(lines):
         return Addon(addon_type=AddonType.TACKON, fix=fix, from_pos=from_pos, to_pos=from_pos), i
-
     meaning = lines[i].strip()
-    if meaning.startswith(("PREFIX", "SUFFIX", "TACKON")):
-        return Addon(addon_type=AddonType.TACKON, fix=fix, from_pos=from_pos, to_pos=from_pos), i
-
+    for keyword in ("TACKON", "PACKON"):
+        if meaning.startswith(keyword + " "):
+            meaning = meaning[len(keyword):].strip()
+            break
     i += 1
     return Addon(
         addon_type=AddonType.TACKON, fix=fix,

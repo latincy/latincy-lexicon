@@ -126,6 +126,26 @@ class Parse:
         return d
 
 
+# PACKONs (ADDONS.LAT): tackons that make a new pronoun of a qu- pronoun form.
+# fix (normalized) → lemma of the compound, as LatinCy lemmatizes it and as
+# build._PACKON_PRONOUNS adds it to the lexicon. `-que` also stays the enclitic
+# "and" (`quaeque` "and which"); the others never stand alone on a pronoun, so
+# the plain `qui` parse of the base is replaced (`quidam` is not `qui` + `-dam`).
+# Not here: `-nam` (`quisnam`), `-cum` (`quocum` "with whom") keep the base lemma.
+_PACKON_LEMMAS = {
+    "cumque": "quicumque", "cunque": "quicumque",
+    "que": "quisque",
+    "piam": "quispiam",
+    "quam": "quisquam",
+    "dam": "quidam",
+    "uis": "quiuis",
+    "libet": "quilibet", "lubet": "quilibet",
+}
+_PACKON_KEEPS_BASE = {"que"}
+# Stems of the qu- pronoun entries (PRON 1 x) a PACKON attaches to.
+_QU_STEMS = {"qu", "cu"}
+
+
 class Analyzer:
     """Rule-based Latin morphological analyzer using Whitaker's Words data.
 
@@ -289,6 +309,15 @@ class Analyzer:
         # Headword cache: entry_id → normalized headword
         self._headwords = headwords
 
+        # PACKON compounds: lemma → its lexicon entry (from build's PACKON patch).
+        # Absent when the payload predates the patch; PACKON parsing is then off.
+        wanted = set(_PACKON_LEMMAS.values())
+        self._packon_entries: dict[str, dict] = {}
+        for entry in entries:
+            hw = headwords.get(entry["id"])
+            if entry["pos"] == "PRON" and hw in wanted:
+                self._packon_entries.setdefault(hw, entry)
+
     @staticmethod
     def _group_continuations(entries: list[dict]) -> dict[int, int]:
         """Map each entry id to the id of the dictionary word it belongs to.
@@ -398,7 +427,16 @@ class Analyzer:
         for tackon in self._tackons:
             if form_key.endswith(tackon) and len(form_lower) > len(tackon) + 1:
                 base = form_lower[:-len(tackon)]
-                parses.extend(self._try_splits(form, base))
+                parses.extend(self._packon_parses(tackon, self._try_splits(form, base)))
+                # `-dam` assimilates a final m: quendam, quandam, quorundam.
+                if tackon == "dam" and base.endswith("n"):
+                    base_m = base[:-1] + "m"
+                    for p in self._packon_parses(tackon, [
+                        q for q in self._try_splits(form, base_m) if q.pos == "PRON"
+                    ]):
+                        if p.ending.endswith("mdam"):  # report the form as typed
+                            p.ending = p.ending[:-4] + "ndam"
+                        parses.append(p)
 
         # Deduplicate and sort by frequency
         seen: set[tuple] = set()
@@ -420,6 +458,37 @@ class Analyzer:
             unique_parses = self._filter_by_macrons(unique_parses, form)
 
         return unique_parses
+
+    def _packon_parses(self, tackon: str, base_parses: list[Parse]) -> list[Parse]:
+        """Turn qu- pronoun parses of a base into the PACKON compound's parses.
+
+        `quidam` → base `qui` (PRON, stem `qu`) + `-dam` → `quidam`, same case,
+        number and gender; `cuiusdam` → `cuius` + `-dam`. Other parses of the
+        base pass through unchanged.
+        """
+        lemma = _PACKON_LEMMAS.get(tackon)
+        entry = self._packon_entries.get(lemma) if lemma else None
+        if entry is None:
+            return base_parses
+        out: list[Parse] = []
+        for p in base_parses:
+            if p.pos != "PRON" or p.decl_which != 1 or normalize_latin(p.stem_used) not in _QU_STEMS:
+                out.append(p)
+                continue
+            out.append(Parse(
+                form=p.form, lemma=lemma, headword=lemma, pos="PRON",
+                decl_which=p.decl_which, decl_var=p.decl_var,
+                case=p.case, number=p.number, gender=p.gender,
+                tense=p.tense, voice=p.voice, mood=p.mood, person=p.person,
+                comparison=p.comparison,
+                age=entry.get("age", "X"), freq=entry.get("freq", "X"),
+                meaning=entry.get("meaning", ""),
+                stem_key=p.stem_key, ending=p.ending + tackon, stem_used=p.stem_used,
+                word_id=self._word_ids.get(entry["id"], entry["id"]),
+            ))
+            if tackon in _PACKON_KEEPS_BASE:
+                out.append(p)
+        return out
 
     def _filter_by_macrons(self, parses: list[Parse], macronized_form: str) -> list[Parse]:
         """Post-filter parses using kaikki macron index features.

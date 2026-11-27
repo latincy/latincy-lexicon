@@ -675,7 +675,7 @@ def _patch_packon_pronouns(
             "meaning": spec["meaning"],
             "line_number": None,
         })
-        headwords[entry_id] = (lemma, lemma)
+        headwords[entry_id] = (lemma, normalize_latin(lemma))
 
     return next_id
 

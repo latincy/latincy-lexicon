@@ -160,6 +160,22 @@ Includes [0.13.1] below, which was not published separately.
   it has another parse: `liber` "book" (was "children (pl.)"), `lectum` "bed" (was
   "chosen/picked/selected men (pl.)"), `suum` "his/one's (own)" (was "his men
   (pl.)").
+- **Analyzer: PACKON pronouns parse as themselves.** `quidam`, `quisque`,
+  `quisquam`, `quicumque`, `quilibet`, `quivis`, `quispiam` were parsed only as
+  `qui` / `quis` plus a tackon, so they were glossed "who". A qu- pronoun form
+  followed by a PACKON from ADDONS.LAT (`-dam`, `-que`, `-quam`, `-cumque`,
+  `-libet`, `-vis`, `-piam`) now also parses as the compound, with the base form's
+  case, number and gender (`cuiusdam` gen. sg. `quidam`; `quendam`, `quorundam`
+  with `m` → `n`). The plain `qui` parse is dropped, except for `-que`, which stays
+  the enclitic too (`quaeque` "and which"). `-nam` and `-cum` are unchanged.
+  Ritchie's: 45 tokens change, all in these three lemmas (`quidam` ×40 "who" →
+  "certain").
+- ADDONS parser: a tackon's meaning line, which starts with `TACKON` or `PACKON`,
+  was read as a new tackon. This made tackons of `w/hic`, `with`, `of`, `!`,
+  `w/gen` and others, and left the real tackons without a meaning. 29 tackons
+  now, each with its meaning.
+- The `quivis` lexicon entry (added for PACKON pronouns) was keyed `quivis`, so
+  the lemma `quiuis` did not find it. Keyed `quiuis` now, like every other entry.
 - The four analyzer and ranking fixes above change 150 of 13,018 token glosses on
   one edition (133 + 17), 146 outside `PROPN`: `iam` ×31, `diu` ×12, `gladius`
   ×10, `spes` ×15, `occido` ×10, `suum` ×17.
