@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import os
 from importlib import resources
 from pathlib import Path
@@ -644,7 +645,13 @@ def _patch_packon_pronouns(
     # double-adding on re-runs. We look both at patch-provided headwords
     # (e.g., sum from _patch_sum_esse) and at DICTLINE entries whose
     # stem1 would normalize to the target lemma.
-    existing_lemmas = {norm for _, norm in headwords.values()}
+    # PRON entries only: the PACK entries now carry these headwords too
+    # (quidam, quisque, ...), but they are not PRON and the analyzer's PACKON
+    # parses read the PRON entry.
+    existing_lemmas = {
+        headwords[e["id"]][1] for e in entries
+        if e["pos"] == "PRON" and e["id"] in headwords
+    }
     for e in entries:
         if e["pos"] == "PRON" and e.get("stem1"):
             existing_lemmas.add(normalize_latin(e["stem1"]))
@@ -688,6 +695,63 @@ def _patch_packon_pronouns(
 _LOWERCASE_DISPLAY_HEADWORDS = LOWERCASE_DISPLAY_HEADWORDS
 
 
+# Pronouns whose headword reconstruction yields only the stem. WW splits the
+# qu- pronouns across class variants (PRON 1 3 = qua-, 1 4 = quae-, 1 6 = quid,
+# ...), and only 1 1 / 1 2 have a nominative to rebuild `qui` / `quis` from; the
+# other variants, and hic, iste, idem, aliquis, came out as `qu`, `h`, `ist`,
+# `i`, `aliqu`. The lemma follows the kind: interrogative and substantive
+# indefinite → quis (aliquis), relative and adjectival → qui (aliqui).
+_BARE_PRONOUN_HEADWORDS = {"h": "hic", "ist": "iste", "i": "idem"}
+
+# PACK entries (DICTLINE's qu- stems for the PACKON pronouns, meaning prefixed
+# "(w/-dam)", "(w/-que)", ...): the headword is the compound, not `qu`.
+_PACK_COMPOUNDS = {
+    "cumque": "quicumque", "cunque": "quicumque", "que": "quisque",
+    "piam": "quispiam", "quam": "quisquam", "dam": "quidam", "vis": "quivis",
+    "libet": "quilibet", "lubet": "quilibet", "cum": "qui",
+}
+_PACK_TACKON_RE = re.compile(r"^\|*\(w/-(\w+)\)\s*")
+# The same kind of prefix, any wording: "(w/-dem ONLY, idem, eadem, idem) same".
+_WITH_TACKON_PREFIX_RE = re.compile(r"^(\|*)\(w/-[^)]*\)\s*")
+
+
+def _pronoun_headword(entry: dict, hw: str) -> str:
+    """The real headword of a PRON / PACK entry whose rebuilt headword is a stem."""
+    stem = (entry.get("stem1") or "").lower()
+    kind = entry.get("pronoun_kind") or ""
+    meaning = entry.get("meaning") or ""
+    if entry["pos"] == "PACK":
+        m = _PACK_TACKON_RE.match(meaning)
+        if m:
+            fix = m.group(1).lower()
+            if fix == "nam":
+                return "quisnam" if kind == "INTERR" else "quinam"
+            return _PACK_COMPOUNDS.get(fix, hw)
+        return hw
+    if hw.lower() != stem:
+        return hw
+    substantive = kind == "INTERR" or (kind == "INDEF" and meaning.startswith("anyone"))
+    if stem == "qu":
+        return "quis" if substantive else "qui"
+    if stem == "aliqu":
+        return "aliquis" if kind == "INDEF" else "aliqui"
+    if stem == "i" and not meaning.startswith("(w/-dem"):
+        return hw
+    return _BARE_PRONOUN_HEADWORDS.get(stem, hw)
+
+
+def _strip_tackon_prefixes(entries: list[dict]) -> None:
+    """Drop the "(w/-dam) " prefix of PRON / PACK meanings, keeping a leading ``|``.
+
+    Run after the headwords are built: the prefix names the tackon, which the
+    headword now carries (`quidam`, `idem`), and it would otherwise lead the
+    gloss ("(w/-dem ONLY, idem, eadem, idem) same").
+    """
+    for e in entries:
+        if e["pos"] in ("PRON", "PACK") and e.get("meaning"):
+            e["meaning"] = _WITH_TACKON_PREFIX_RE.sub(r"\1", e["meaning"], count=1)
+
+
 def _build_headwords(
     entries: list[dict],
     inflections: list[dict],
@@ -714,6 +778,8 @@ def _build_headwords(
         )
         if hw and (stem1, entry["pos"]) in _LOWERCASE_DISPLAY_HEADWORDS:
             hw = hw[:1].lower() + hw[1:]
+        if hw and entry["pos"] in ("PRON", "PACK"):
+            hw = _pronoun_headword(entry, hw)
         normalized = normalize_latin(hw)
         headwords[entry["id"]] = (hw, normalized)
 
@@ -1398,6 +1464,8 @@ def _prepare(vendor: str | Path | None = None) -> dict:
     # Merge patch headwords (sum) with generated ones
     hw.update(headwords)
     headwords = hw
+    # After the headwords: _pronoun_headword reads the "(w/-dam)" prefixes.
+    _strip_tackon_prefixes(entries)
 
     # 5. Plural mappings
     plural_mappings = _build_plural_mappings(entries, inflections, headwords)

@@ -119,3 +119,43 @@ def test_quivis_lexicon_key_is_normalized():
 def test_packon_gloss(nlp, word, lemma, pos, morph, gloss):
     doc = Doc(nlp.vocab, words=[word], lemmas=[lemma], pos=[pos], morphs=[morph])
     assert nlp(doc)[0]._.gloss == gloss
+
+
+# --- pronoun headwords -------------------------------------------------------------------
+
+BARE_STEMS = {"qu", "aliqu", "h", "ist"}
+
+
+def test_no_pronoun_headword_is_a_bare_stem(analyzer):
+    assert not set(analyzer._headwords.values()) & BARE_STEMS
+    lexicon = build_lexicon()
+    assert not set(lexicon) & BARE_STEMS
+    assert not [e for e in lexicon.get("i", []) if e["pos"] == "PRON"]
+
+
+@pytest.mark.parametrize(
+    ("form", "lemma"),
+    [
+        ("quae", "qui"), ("quem", "qui"), ("cuius", "qui"), ("quid", "quis"),
+        ("hunc", "hic"), ("huius", "hic"), ("istum", "iste"), ("eiusdem", "idem"),
+        ("aliquem", "aliquis"), ("aliquod", "aliqui"),
+        ("quisnam", "quisnam"), ("quaenam", "quisnam"),
+    ],
+)
+def test_pronoun_forms_parse_to_real_lemmas(analyzer, form, lemma):
+    lemmas = {p.lemma for p in analyzer.analyze(form) if p.pos == "PRON"}
+    assert lemma in lemmas and not lemmas & BARE_STEMS, lemmas
+
+
+def test_pronoun_lexicon_entries_under_their_lemmas():
+    lexicon = build_lexicon()
+    assert any(e["pos"] == "PRON" and e["glosses"][0] == "this" for e in lexicon["hic"])
+    assert lexicon["idem"][0]["glosses"][0].startswith("same")
+    # PACK entries are keyed by their compound, without the "(w/-dam)" prefix,
+    # and no longer sit under `qui` / `quis`.
+    assert {e["pos"] for e in lexicon["quidam"]} >= {"PACK", "PRON"}
+    for key in ("qui", "quis", "quidam", "quisque", "quilibet", "idem"):
+        for e in lexicon[key]:
+            assert not any(g.startswith("(w/-") for g in e["glosses"]), (key, e["glosses"])
+    assert not [e for e in lexicon["qui"] if e["pos"] == "PACK"
+                and not e["glosses"][0].startswith("only ABL with whom")]

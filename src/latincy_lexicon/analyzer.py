@@ -77,6 +77,7 @@ class Parse:
     # Lexical info
     verb_kind: str = "X"
     noun_kind: str = "X"
+    pronoun_kind: str = "X"
     age: str = "X"
     freq: str = "X"
     meaning: str = ""
@@ -121,6 +122,8 @@ class Parse:
             d["verb_kind"] = self.verb_kind
         if self.noun_kind != "X":
             d["noun_kind"] = self.noun_kind
+        if self.pronoun_kind != "X":
+            d["pronoun_kind"] = self.pronoun_kind
         d["age"] = self.age
         d["freq"] = self.freq
         return d
@@ -131,7 +134,7 @@ class Parse:
 # build._PACKON_PRONOUNS adds it to the lexicon. `-que` also stays the enclitic
 # "and" (`quaeque` "and which"); the others never stand alone on a pronoun, so
 # the plain `qui` parse of the base is replaced (`quidam` is not `qui` + `-dam`).
-# Not here: `-nam` (`quisnam`), `-cum` (`quocum` "with whom") keep the base lemma.
+# Not here: `-cum` (`quocum` "with whom") keeps the base lemma `qui`.
 _PACKON_LEMMAS = {
     "cumque": "quicumque", "cunque": "quicumque",
     "que": "quisque",
@@ -140,10 +143,13 @@ _PACKON_LEMMAS = {
     "dam": "quidam",
     "uis": "quiuis",
     "libet": "quilibet", "lubet": "quilibet",
+    "nam": "quisnam",
 }
 _PACKON_KEEPS_BASE = {"que"}
 # Stems of the qu- pronoun entries (PRON 1 x) a PACKON attaches to.
 _QU_STEMS = {"qu", "cu"}
+# Tie-break among one lemma's pronoun parses: the commonest use first.
+_PRONOUN_KIND_ORDER = {"REL": 0, "INTERR": 1, "ADJECT": 3, "INDEF": 4}
 
 
 class Analyzer:
@@ -312,11 +318,14 @@ class Analyzer:
         # PACKON compounds: lemma → its lexicon entry (from build's PACKON patch).
         # Absent when the payload predates the patch; PACKON parsing is then off.
         wanted = set(_PACKON_LEMMAS.values())
+        # A PRON entry (build's patch) is preferred; DICTLINE's PACK entry is
+        # the fallback (`quisnam` has only that one).
         self._packon_entries: dict[str, dict] = {}
-        for entry in entries:
-            hw = headwords.get(entry["id"])
-            if entry["pos"] == "PRON" and hw in wanted:
-                self._packon_entries.setdefault(hw, entry)
+        for pos in ("PRON", "PACK"):
+            for entry in entries:
+                hw = headwords.get(entry["id"])
+                if entry["pos"] == pos and hw in wanted:
+                    self._packon_entries.setdefault(hw, entry)
 
     @staticmethod
     def _group_continuations(entries: list[dict]) -> dict[int, int]:
@@ -425,7 +434,9 @@ class Analyzer:
 
         # 3. Try after stripping enclitics
         for tackon in self._tackons:
-            if form_key.endswith(tackon) and len(form_lower) > len(tackon) + 1:
+            # The base needs two letters, except `idem` = `i` + `-dem`.
+            min_base = 1 if tackon == "dem" else 2
+            if form_key.endswith(tackon) and len(form_lower) >= len(tackon) + min_base:
                 base = form_lower[:-len(tackon)]
                 parses.extend(self._packon_parses(tackon, self._try_splits(form, base)))
                 # `-dam` assimilates a final m: quendam, quandam, quorundam.
@@ -450,9 +461,20 @@ class Analyzer:
                 seen.add(key)
                 unique_parses.append(p)
 
-        # Sort: freq A > B > C > ... > X
+        # Sort: freq A > B > C > ... > X. Ties keep the order lemmas first
+        # appear in; within one lemma, a pronoun's kind (relative before
+        # interrogative before indefinite: `qua` "which" before "any"), then
+        # DICTLINE order (word id), which lists a word's main sense first.
         freq_order = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4, "F": 5, "X": 9}
-        unique_parses.sort(key=lambda p: freq_order.get(p.freq, 8))
+        first_seen: dict[str, int] = {}
+        for p in unique_parses:
+            first_seen.setdefault(p.lemma, len(first_seen))
+        unique_parses.sort(key=lambda p: (
+            freq_order.get(p.freq, 8),
+            first_seen[p.lemma],
+            _PRONOUN_KIND_ORDER.get(p.pronoun_kind, 2),
+            p.word_id if p.word_id is not None else -1,
+        ))
 
         if has_macr and self._macron_index is not None:
             unique_parses = self._filter_by_macrons(unique_parses, form)
@@ -480,7 +502,7 @@ class Analyzer:
                 decl_which=p.decl_which, decl_var=p.decl_var,
                 case=p.case, number=p.number, gender=p.gender,
                 tense=p.tense, voice=p.voice, mood=p.mood, person=p.person,
-                comparison=p.comparison,
+                comparison=p.comparison, pronoun_kind=entry.get("pronoun_kind") or "X",
                 age=entry.get("age", "X"), freq=entry.get("freq", "X"),
                 meaning=entry.get("meaning", ""),
                 stem_key=p.stem_key, ending=p.ending + tackon, stem_used=p.stem_used,
@@ -609,6 +631,7 @@ class Analyzer:
                         comparison=infl.get("comparison", "X"),
                         verb_kind=entry.get("verb_kind") or "X",
                         noun_kind=entry.get("noun_kind") or "X",
+                        pronoun_kind=entry.get("pronoun_kind") or "X",
                         # Both from the dictionary entry, not the inflection row.
                         age=entry.get("age", "X"),
                         freq=entry.get("freq", "X"),
