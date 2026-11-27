@@ -126,6 +126,32 @@ Includes [0.13.1] below, which was not published separately.
 - Overrides: `reason_short` written after the `[change]` table (all six bundled
   overrides) was recorded as `""` in each entry's `_overrides`; it is now read
   from there too.
+- **Analyzer: a form spelled with `u` / `i` did not reach a stem, ending or
+  UNIQUES form written with `v` / `j`** when the stem also had a vowel `u`, or any
+  `j`. Lookup tried the form as typed, all-`u` and all-`v`; every key is now
+  matched in normalized spelling (v→u, j→i, lowercase). 2,325 of 39,346 DICTLINE
+  entries had such a stem (127 freq A): `uenus` → Venus, `uulnus`, `iuuenis`,
+  `iam`, `eius`, `uult`, enclitic `-ue`. LatinCy pipelines write `u` for `v`, so
+  these tokens were glossed from another word's parse (`iam` "go, walk", from `eo`)
+  or from the lexicon fallback. `stem` and `ending` in a parse still show the form
+  as typed. A `v`-spelled form now also matches a `u` stem (`volvi`: `volvo`, and
+  `volo` perfect `volui`).
+- **Analyzer dropped the second of two same-spelled words** with the same class
+  and gender (duplicates were removed by lemma, not by entry): `caelum` "sky"
+  behind "chisel", `gladius` "sword" behind "swordfish", `leo` "lion" behind "Leo
+  (name of several Popes)", `occido` "kill" behind "fall", `pono` behind its
+  archaic duplicate. 743 DICTLINE words share headword, class and gender with an
+  earlier one. Each word now keeps
+  its parses (a `|` continuation line counts with its main line) and frequency
+  ranks them; `token._.ww` lists more parses for such forms.
+- `Parse.age` and `token._.ww[i]["age"]` held the entry's `freq`; now its `age`.
+- `whitakers_words`: a singular token does not take a sense WW marks `(pl.)` when
+  it has another parse: `liber` "book" (was "children (pl.)"), `lectum` "bed" (was
+  "chosen/picked/selected men (pl.)"), `suum` "his/one's (own)" (was "his men
+  (pl.)").
+- The four analyzer and ranking fixes above change 150 of 13,018 token glosses on
+  one edition (133 + 17), 146 outside `PROPN`: `iam` ×31, `diu` ×12, `gladius`
+  ×10, `spes` ×15, `occido` ×10, `suum` ×17.
 
 ### Known limits
 - Proper names without L&S paths: only verb parses are set aside; a noun or
