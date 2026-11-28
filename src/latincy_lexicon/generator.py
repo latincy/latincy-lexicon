@@ -25,7 +25,6 @@ from latincy_lexicon.principal_parts import (
     ius_genitive_ending,
 )
 
-
 # ---------------------------------------------------------------------------
 # WW → UD feature mapping constants
 # ---------------------------------------------------------------------------
