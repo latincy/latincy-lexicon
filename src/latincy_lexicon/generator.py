@@ -234,6 +234,20 @@ def _first_sense(entry: dict) -> str:
     return (entry.get("meaning") or "").split(";")[0].strip().lower()
 
 
+def _is_proper_entry(entry: dict) -> bool:
+    """True if the entry's first real stem is capitalized (a proper name or
+    adjective), except the WW-capitalized common nouns in
+    ``LOWERCASE_DISPLAY_HEADWORDS`` (``deus``, stem ``De``)."""
+    for i in (1, 2, 3, 4):
+        stem = entry.get(f"stem{i}") or ""
+        if stem and stem != "zzz":
+            return (
+                stem[:1].isupper()
+                and (entry.get("stem1"), entry["pos"]) not in LOWERCASE_DISPLAY_HEADWORDS
+            )
+    return False
+
+
 def _drop_fake_comparatives(forms: list["Form"]) -> list["Form"]:
     """Drop synthetic Degree=Cmp/Sup rows that don't actually compare.
 
@@ -591,6 +605,7 @@ class Generator:
         sort: str = "ud",
         include_variants: bool = False,
         attested: str | None = None,
+        proper: bool | None = None,
     ) -> list[Form]:
         """Generate all inflected forms of *lemma*.
 
@@ -622,6 +637,11 @@ class Generator:
                 attested form. Matching is case-, i/j- and u/v-insensitive. If
                 no entry generates it as a clean form (an alternate such as
                 ``capso`` belongs to the whole lemma), all entries are used.
+            proper: ``True`` uses only the lemma's capitalized entries (proper
+                names and adjectives: ``Lucius`` praenomen), ``False`` only its
+                lowercase ones (``lucius`` "pike"); ``None`` (default) uses
+                both. If no entry of the requested kind exists, all entries
+                are used. ``deus`` (stem ``De``) counts as lowercase.
 
         Returns:
             List of Form dataclass instances, one per inflected form.
@@ -632,6 +652,10 @@ class Generator:
         entries = self.lookup(lemma)
         if pos:
             entries = [e for e in entries if e["pos"] == pos]
+        if proper is not None:
+            kept = [e for e in entries if _is_proper_entry(e) is proper]
+            if kept:
+                entries = kept
         cache: dict[int, list[Form]] = {}
         if attested is not None:
             target = normalize_latin(attested)

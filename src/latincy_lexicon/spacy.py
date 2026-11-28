@@ -696,6 +696,23 @@ _UD_TO_WW_POS: dict[str, str] = {
 }
 
 
+def _wants_proper_entry(token: Token) -> bool | None:
+    """``Generator.generate(proper=...)`` for *token*: which of a lemma's
+    capitalized (``Lucius``) and lowercase (``lucius`` "pike") entries to use.
+
+    ``PROPN`` → capitalized, ``NOUN`` → lowercase. Other parts of speech follow
+    the token's spelling (``Puniceum`` → "Carthaginian", ``puniceum`` →
+    "scarlet"), except a capitalized sentence-initial token, which uses both.
+    """
+    if token.pos_ == "PROPN":
+        return True
+    if token.pos_ == "NOUN":
+        return False
+    if not token.text[:1].isupper():
+        return False
+    return None if token.is_sent_start else True
+
+
 def _parse_feats(feats_str: str) -> dict[str, str]:
     """Parse UD feature string 'A=x|B=y' into dict."""
     if not feats_str:
@@ -792,8 +809,8 @@ class ParadigmGenerator:
         if self._generator is None:
             return doc
 
-        # Cache paradigms by (normalized lemma, ww_pos) within this doc
-        cache: dict[tuple[str, str | None], list[dict] | None] = {}
+        # Cache paradigms by (normalized lemma, ww_pos, proper) within this doc
+        cache: dict[tuple[str, str | None, bool | None], list[dict] | None] = {}
 
         for token in doc:
             if token.is_punct or token.is_space:
@@ -801,11 +818,13 @@ class ParadigmGenerator:
 
             lemma = normalize_latin(token.lemma_)
             ww_pos = _UD_TO_WW_POS.get(token.pos_)
-            cache_key = (lemma, ww_pos)
+            proper = _wants_proper_entry(token)
+            cache_key = (lemma, ww_pos, proper)
 
             if cache_key not in cache:
                 forms = self._generator.generate(
                     lemma, pos=ww_pos, include_variants=self._include_variants,
+                    proper=proper,
                 )
                 if forms:
                     cache[cache_key] = [

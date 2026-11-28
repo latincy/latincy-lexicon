@@ -397,3 +397,62 @@ def test_lookup_twins_are_additive_over_the_lexicon(gen):
     assert all(default[k] in sources.get(k, ()) for k in extra)
     # every capitalized key has its lowercase spelling in the table
     assert all(k.lower() in default for k in exact if k != k.lower())
+
+
+# ---------------------------------------------------------------------------
+# proper=: a lemma's capitalized vs lowercase entries (lucius, gallus, cupido)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("lemma,name_form,common_form", [
+    ("lucius", "Luci", "lucii"),       # praenomen (N 2 5, gen. -i) / "pike" (N 2 1)
+    ("gallus", "Galli", "galli"),      # Gaul / "cock"
+    ("cupido", "Cupidinis", "cupidinis"),
+])
+def test_generate_proper_selects_entries(gen, lemma, name_form, common_form):
+    both = {f.form for f in gen.generate(lemma, pos="N")}
+    assert {name_form, common_form} <= both
+    names = {f.form for f in gen.generate(lemma, pos="N", proper=True)}
+    common = {f.form for f in gen.generate(lemma, pos="N", proper=False)}
+    assert name_form in names and common_form not in names
+    assert common_form in common and name_form not in common
+    assert all(f[:1].isupper() for f in names)
+    assert all(not f[:1].isupper() for f in common)
+
+
+def test_generate_proper_falls_back_when_no_entry_of_that_kind(gen):
+    """A lemma with only one kind of entry keeps it: roma has no lowercase
+    entry, amor no capitalized one. deus (stem De) counts as lowercase."""
+    assert gen.generate("roma", proper=False) == gen.generate("roma")
+    assert gen.generate("amor", proper=True) == gen.generate("amor")
+    assert gen.generate("deus", proper=False) == gen.generate("deus")
+    assert gen.generate("deus", proper=True) == gen.generate("deus")
+
+
+def test_paradigm_generator_picks_entry_by_token():
+    """paradigm_generator: PROPN → capitalized entry, NOUN → lowercase; other
+    parts of speech follow the token's spelling unless sentence-initial."""
+    import spacy
+    from latincy_lexicon.spacy import ParadigmGenerator, _wants_proper_entry
+
+    nlp = spacy.blank("la")
+    pipe = ParadigmGenerator(nlp, "paradigm_generator")
+    pipe._generator = build_generator()
+
+    doc = nlp.make_doc("Lucium lucium Puniceum puniceum Puniceum")
+    for tok, pos in zip(doc, ["PROPN", "NOUN", "ADJ", "ADJ", "ADJ"]):
+        tok.pos_ = pos
+    for tok, lem in zip(doc, ["lucius", "lucius", "puniceus", "puniceus", "puniceus"]):
+        tok.lemma_ = lem
+    doc[1].is_sent_start = False
+    doc[2].is_sent_start = False
+    doc[3].is_sent_start = False
+    doc[4].is_sent_start = True
+    assert [_wants_proper_entry(t) for t in doc] == [True, False, True, False, None]
+
+    doc = pipe(doc)
+    forms = [{f["form"] for f in t._.paradigm} for t in doc]
+    assert "Luci" in forms[0] and "luci" not in forms[0]
+    assert "lucii" in forms[1] and "Luci" not in forms[1]
+    assert "Punicei" in forms[2] and "punicei" not in forms[2]
+    assert "punicei" in forms[3] and "Punicei" not in forms[3]
+    assert {"Punicei", "punicei"} <= forms[4]

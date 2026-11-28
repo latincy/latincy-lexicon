@@ -26,6 +26,10 @@ Includes [0.13.1] below, which was not published separately.
   its lowercase spelling as a key (`Achillem`, `achillem`). The default follows the
   lemma as given: lowercase (`achilles`) yes, capitalized (`Achilles`) no, as in
   0.13.0. `True` / `False` apply to every lemma.
+- `Generator.generate(..., proper=None)`: `True` uses only the lemma's
+  capitalized entries, `False` only its lowercase ones; if it has none of that
+  kind, all entries. `deus` (stem `De`) counts as lowercase. 105 lemmas have both
+  (`lucius` praenomen / "pike", `gallus` Gaul / "cock", `cupido`, `augustus`).
 - Overrides: `[target] match = "all"` applies to every matching entry, not just
   the first.
 - Overrides: `[[target]]` (array-of-tables) applies one change to several words
@@ -198,6 +202,11 @@ Includes [0.13.1] below, which was not published separately.
   `quisquam` ×2, `quonam`.
 - The `quivis` lexicon entry (added for PACKON pronouns) was keyed `quivis`, so
   the lemma `quiuis` did not find it. Keyed `quiuis` now, like every other entry.
+- `paradigm_generator` merged the forms of a lemma's capitalized and lowercase
+  entries (`lucius` → `Luci` praenomen and `lucii` "pike"). It now passes
+  `proper=`: `PROPN` takes the capitalized entry, `NOUN` the lowercase one, other
+  parts of speech follow the token's capital unless it starts the sentence
+  (`Puniceum` "Carthaginian", `puniceum` "scarlet").
 
 ## [0.13.1] — unreleased
 
