@@ -202,18 +202,6 @@ Includes [0.13.1] below, which was not published separately.
   one edition (133 + 17), 146 outside `PROPN`: `iam` ×31, `diu` ×12, `gladius`
   ×10, `spes` ×15, `occido` ×10, `suum` ×17.
 
-### Known limits
-- Proper names without L&S paths: only verb parses are set aside; a noun or
-  adjective parse of another word still glosses the name (`Latonam` → latus
-  "wide, broad").
-- A verb mis-tagged `PROPN` whose lemma is not its headword loses its gloss
-  (`Habemus`, lemma `Habemus`: was "have, hold", now none).
-- A lowercase lemma that matches both a capitalized and a lowercase entry returns
-  the forms of both: `lucius` → `Lucius` (praenomen, N 2 5) and `lucius` "pike"
-  (N 2 1). The spaCy `paradigm_generator` always looks up lowercase, and
-  `attested=` is case-insensitive, so neither separates them; `generate_entry`
-  does.
-
 ## [0.13.1] — unreleased
 
 ### Fixed
