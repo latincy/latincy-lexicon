@@ -71,6 +71,10 @@ target-version = "py311"
 select = ["E", "F", "I", "W"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+# Enum members are WW codes (I = inscription / Italy, O = OLD), part of the API.
+"src/latincy_lexicon/enums.py" = ["E741"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

@@ -29,19 +29,9 @@ from latincy_lexicon.enums import (
     VerbKind,
 )
 from latincy_lexicon.models import DictEntry
+from latincy_lexicon.parsers._common import safe_enum
 
 STEM_WIDTH = 19
-
-
-def _safe_enum(enum_cls, value: str, default=None):
-    """Try to parse an enum value, returning default on failure."""
-    value = value.strip()
-    if not value:
-        return default
-    try:
-        return enum_cls(value)
-    except ValueError:
-        return default
 
 
 def _parse_verb_kind(s: str) -> VerbKind | None:
@@ -51,7 +41,7 @@ def _parse_verb_kind(s: str) -> VerbKind | None:
         return VerbKind.X
     # Handle space-separated compound kinds
     s = s.replace(" ", "_")
-    return _safe_enum(VerbKind, s, VerbKind.X)
+    return safe_enum(VerbKind, s, VerbKind.X)
 
 
 def parse_dictline(path: str | Path) -> list[DictEntry]:
@@ -98,7 +88,7 @@ def _parse_rest(
         return None
 
     pos_str = tokens[0]
-    pos = _safe_enum(PartOfSpeech, pos_str)
+    pos = safe_enum(PartOfSpeech, pos_str)
     if pos is None:
         return None
 
@@ -112,8 +102,8 @@ def _parse_rest(
             return None
         decl_which = int(tokens[idx])
         decl_var = int(tokens[idx + 1])
-        gender = _safe_enum(Gender, tokens[idx + 2], Gender.X)
-        noun_kind = _safe_enum(NounKind, tokens[idx + 3], NounKind.X)
+        gender = safe_enum(Gender, tokens[idx + 2], Gender.X)
+        noun_kind = safe_enum(NounKind, tokens[idx + 3], NounKind.X)
         idx += 4
         kwargs.update(gender=gender, noun_kind=noun_kind)
 
@@ -123,7 +113,7 @@ def _parse_rest(
             return None
         decl_which = int(tokens[idx])
         decl_var = int(tokens[idx + 1])
-        comp = _safe_enum(Comparison, tokens[idx + 2], Comparison.X)
+        comp = safe_enum(Comparison, tokens[idx + 2], Comparison.X)
         idx += 3
         kwargs.update(comparison=comp)
 
@@ -140,7 +130,7 @@ def _parse_rest(
         if vk_str == "TO" and idx < len(tokens) and tokens[idx] in ("BE", "BEING"):
             vk_str = vk_str + "_" + tokens[idx]
             idx += 1
-        verb_kind = _safe_enum(VerbKind, vk_str, VerbKind.X)
+        verb_kind = safe_enum(VerbKind, vk_str, VerbKind.X)
         kwargs.update(verb_kind=verb_kind)
 
     elif pos in (PartOfSpeech.PRON, PartOfSpeech.PACK):
@@ -149,7 +139,7 @@ def _parse_rest(
             return None
         decl_which = int(tokens[idx])
         decl_var = int(tokens[idx + 1])
-        pk = _safe_enum(PronounKind, tokens[idx + 2], PronounKind.X)
+        pk = safe_enum(PronounKind, tokens[idx + 2], PronounKind.X)
         idx += 3
         kwargs.update(pronoun_kind=pk)
 
@@ -163,7 +153,7 @@ def _parse_rest(
             return None
         decl_which = int(tokens[idx])
         decl_var = int(tokens[idx + 1])
-        ns = _safe_enum(NumeralSort, tokens[idx + 2], NumeralSort.X)
+        ns = safe_enum(NumeralSort, tokens[idx + 2], NumeralSort.X)
         idx += 3
         # numeric_value is integer-valued; guard so we don't accidentally
         # consume the age code if a NUM entry omits the value field.
@@ -175,7 +165,7 @@ def _parse_rest(
         # ADV  comparison
         if len(tokens) < idx + 1:
             return None
-        comp = _safe_enum(Comparison, tokens[idx], Comparison.X)
+        comp = safe_enum(Comparison, tokens[idx], Comparison.X)
         decl_which = 0
         decl_var = 0
         idx += 1
@@ -219,11 +209,11 @@ def _parse_rest(
         # Try to parse 5 single-char translation codes
         tr_candidates = remaining[:5]
         if all(len(t) == 1 for t in tr_candidates):
-            age = _safe_enum(Age, tr_candidates[0], Age.X)
-            area = _safe_enum(Area, tr_candidates[1], Area.X)
-            geo = _safe_enum(Geo, tr_candidates[2], Geo.X)
-            freq = _safe_enum(Frequency, tr_candidates[3], Frequency.X)
-            source = _safe_enum(Source, tr_candidates[4], Source.X)
+            age = safe_enum(Age, tr_candidates[0], Age.X)
+            area = safe_enum(Area, tr_candidates[1], Area.X)
+            geo = safe_enum(Geo, tr_candidates[2], Geo.X)
+            freq = safe_enum(Frequency, tr_candidates[3], Frequency.X)
+            source = safe_enum(Source, tr_candidates[4], Source.X)
             meaning = " ".join(remaining[5:])
         else:
             meaning = " ".join(remaining)

@@ -10,9 +10,9 @@ Stems use 'v' (not 'u'), e.g. "amavi" not "amaui". The normalize_latin()
 function converts v->u, but the Generator does NOT normalize its output.
 """
 
-import pytest
 from pathlib import Path
 
+import pytest
 
 ANALYZER_JSON = Path(__file__).parent.parent / "data" / "json" / "analyzer.json"
 

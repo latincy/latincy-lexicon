@@ -19,7 +19,6 @@ import pytest
 
 from latincy_lexicon.build import _apply_overrides
 
-
 # ---------------------------------------------------------------------------
 # Unit tests — _apply_overrides operates on in-memory entry dicts
 # ---------------------------------------------------------------------------
@@ -582,7 +581,8 @@ def test_ovr_003_intelligo_principal_parts(built_lexicon: dict) -> None:
 def test_reason_short_after_change_table_is_recorded(tmp_path: Path) -> None:
     """`reason_short` written after [change] lands inside it (TOML); the
     provenance record must still carry it."""
-    d = tmp_path / "o"; d.mkdir()
+    d = tmp_path / "o"
+    d.mkdir()
     (d / "OVR-T.toml").write_text(
         'id = "OVR-T"\ndate = 2026-11-25\nauthor = "t"\nstatus = "active"\n'
         '[target]\nlemma = "nepot"\npos = "N"\n'

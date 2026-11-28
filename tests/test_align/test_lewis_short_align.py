@@ -1,12 +1,11 @@
 """Tests for lemma → Lewis & Short alignment (homograph disambiguation)."""
 
 from latincy_lexicon.align.lewis_short import (
-    ls_pos_classes,
-    ww_pos_classes,
-    rank_ls_candidates,
     align_lexicon_to_ls,
+    ls_pos_classes,
+    rank_ls_candidates,
+    ww_pos_classes,
 )
-
 
 # Synthetic L&S store: a 3-way homograph cluster on "malus" plus a lone "ago".
 STORE = {

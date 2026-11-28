@@ -9,8 +9,6 @@ a tmp dir.
 
 from __future__ import annotations
 
-import pytest
-
 from latincy_lexicon import build as build_mod
 
 

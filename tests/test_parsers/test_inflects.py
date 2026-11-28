@@ -1,7 +1,7 @@
 """Tests for INFLECTS parser."""
 
-from tests.conftest import VENDOR_DIR, skip_no_vendor
 from latincy_lexicon.parsers.inflects import parse_inflects
+from tests.conftest import VENDOR_DIR, skip_no_vendor
 
 
 @skip_no_vendor

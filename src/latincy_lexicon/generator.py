@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from latincy_lexicon.align.normalize import normalize_latin
+from latincy_lexicon.analyzer import _parse_ud_morph
 from latincy_lexicon.canonical import (
     SIGMATIC_CLASS,
     entry_verb_stems,
@@ -335,11 +336,7 @@ def _paradigm_sort_key(form: "Form") -> tuple:
 
     Unknown features sort to the end (sentinel value 9).
     """
-    feats = (
-        dict(kv.split("=") for kv in form.feats.split("|") if "=" in kv)
-        if form.feats
-        else {}
-    )
+    feats = _parse_ud_morph(form.feats)
     upos = form.upos
 
     if upos in _NOUN_UPOS:

@@ -26,13 +26,7 @@ from pathlib import Path
 
 from latincy_lexicon.enums import AddonType, PartOfSpeech
 from latincy_lexicon.models import Addon
-
-
-def _safe_pos(s: str) -> PartOfSpeech:
-    try:
-        return PartOfSpeech(s)
-    except ValueError:
-        return PartOfSpeech.X
+from latincy_lexicon.parsers._common import safe_pos
 
 
 def parse_addons(path: str | Path) -> list[Addon]:
@@ -103,8 +97,8 @@ def _parse_prefix(lines: list[str], i: int) -> tuple[Addon | None, int]:
         to_pos = PartOfSpeech.PACK
     else:
         addon_type = AddonType.PREFIX
-        from_pos = _safe_pos(pos_tokens[0]) if pos_tokens else PartOfSpeech.X
-        to_pos = _safe_pos(pos_tokens[1]) if len(pos_tokens) > 1 else from_pos
+        from_pos = safe_pos(pos_tokens[0]) if pos_tokens else PartOfSpeech.X
+        to_pos = safe_pos(pos_tokens[1]) if len(pos_tokens) > 1 else from_pos
 
     # Next non-comment line: meaning
     i = _skip_comments(lines, i)
@@ -140,12 +134,12 @@ def _parse_suffix(lines: list[str], i: int) -> tuple[Addon | None, int]:
 
     spec_line = lines[i].strip()
     spec_tokens = spec_line.split()
-    from_pos = _safe_pos(spec_tokens[0]) if spec_tokens else PartOfSpeech.X
+    from_pos = safe_pos(spec_tokens[0]) if spec_tokens else PartOfSpeech.X
     # to_pos is typically the 3rd token (index 2)
     to_pos = PartOfSpeech.X
     for j, tok in enumerate(spec_tokens[1:], 1):
         if tok.isalpha() and len(tok) >= 1:
-            to_pos_candidate = _safe_pos(tok)
+            to_pos_candidate = safe_pos(tok)
             if to_pos_candidate != PartOfSpeech.X:
                 to_pos = to_pos_candidate
                 break
@@ -188,7 +182,7 @@ def _parse_tackon(lines: list[str], i: int) -> tuple[Addon | None, int]:
     spec_tokens = lines[i].strip().split()
     from_pos = PartOfSpeech.X
     if spec_tokens and spec_tokens[0] != "X":
-        from_pos = _safe_pos(spec_tokens[0])
+        from_pos = safe_pos(spec_tokens[0])
     i += 1
 
     i = _skip_comments(lines, i)

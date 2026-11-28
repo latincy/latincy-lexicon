@@ -1,7 +1,7 @@
 """Tests for DICTLINE parser."""
 
-from tests.conftest import VENDOR_DIR, skip_no_vendor
 from latincy_lexicon.parsers.dictline import parse_dictline
+from tests.conftest import VENDOR_DIR, skip_no_vendor
 
 
 @skip_no_vendor

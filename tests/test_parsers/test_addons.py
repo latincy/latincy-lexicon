@@ -1,7 +1,7 @@
 """Tests for ADDONS parser."""
 
-from tests.conftest import VENDOR_DIR, skip_no_vendor
 from latincy_lexicon.parsers.addons import parse_addons
+from tests.conftest import VENDOR_DIR, skip_no_vendor
 
 
 @skip_no_vendor

@@ -1,7 +1,7 @@
 """Tests for TRICKS parser."""
 
-from tests.conftest import TRICKS_ADB, skip_no_vendor
 from latincy_lexicon.parsers.tricks import parse_tricks
+from tests.conftest import TRICKS_ADB, skip_no_vendor
 
 
 @skip_no_vendor

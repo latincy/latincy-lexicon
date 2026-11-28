@@ -23,6 +23,7 @@ from spacy.language import Language
 from spacy.tokens import Doc, Token
 
 from latincy_lexicon.align.normalize import normalize_latin
+from latincy_lexicon.analyzer import _parse_ud_morph
 from latincy_lexicon.build import load_senses, sense_index_path, senses_path
 from latincy_lexicon.glosses import (
     extract_sources,
@@ -713,13 +714,6 @@ def _wants_proper_entry(token: Token) -> bool | None:
     return None if token.is_sent_start else True
 
 
-def _parse_feats(feats_str: str) -> dict[str, str]:
-    """Parse UD feature string 'A=x|B=y' into dict."""
-    if not feats_str:
-        return {}
-    return dict(kv.split("=") for kv in feats_str.split("|"))
-
-
 def _reinflect_method(token: Token, **overrides: str) -> str | None:
     """Reinflect a token by overriding specific morphological features.
 
@@ -829,7 +823,7 @@ class ParadigmGenerator:
                 if forms:
                     cache[cache_key] = [
                         {"form": f.form, "lemma": f.lemma,
-                         "upos": f.upos, "feats": _parse_feats(f.feats),
+                         "upos": f.upos, "feats": _parse_ud_morph(f.feats),
                          "alternate": f.alternate}
                         for f in forms
                     ]
@@ -994,7 +988,6 @@ def _rank_by_context(parse_dicts: list, token: Token) -> list:
 
     POS is already handled by the partition step (hard filter).
     """
-    from latincy_lexicon.align.normalize import normalize_latin
 
     # --- Gather upstream signals (degrade gracefully if missing) ---
     spacy_lemma = normalize_latin(token.lemma_) if token.lemma_ else ""

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from latincy_lexicon.enums import PartOfSpeech
 from latincy_lexicon.models import Unique
+from latincy_lexicon.parsers._common import safe_pos
 
 
 def parse_uniques(path: str | Path) -> list[Unique]:
@@ -53,20 +54,13 @@ def parse_uniques(path: str | Path) -> list[Unique]:
     return entries
 
 
-def _safe_pos(s: str) -> PartOfSpeech:
-    try:
-        return PartOfSpeech(s)
-    except ValueError:
-        return PartOfSpeech.X
-
-
 def _parse_unique_entry(form: str, spec: str, meaning: str) -> Unique | None:
     """Parse a single unique entry from its spec line."""
     tokens = spec.split()
     if not tokens:
         return None
 
-    pos = _safe_pos(tokens[0])
+    pos = safe_pos(tokens[0])
     kwargs: dict = {"form": form, "pos": pos, "meaning": meaning}
 
     try:

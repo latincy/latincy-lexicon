@@ -16,6 +16,7 @@ from pathlib import Path
 
 from latincy_lexicon.enums import Age, Frequency, PartOfSpeech
 from latincy_lexicon.models import Inflection
+from latincy_lexicon.parsers._common import safe_enum
 
 
 def parse_inflects(path: str | Path) -> list[Inflection]:
@@ -48,13 +49,6 @@ def parse_inflects(path: str | Path) -> list[Inflection]:
     return entries
 
 
-def _safe_enum(cls, val, default):
-    try:
-        return cls(val)
-    except ValueError:
-        return default
-
-
 def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> Inflection | None:
     """Parse tokens after POS into an Inflection."""
     kwargs: dict = {"pos": pos, "line_number": line_num}
@@ -75,8 +69,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
             else:
                 kwargs["ending"] = ""
                 age_idx = 7
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         elif pos == PartOfSpeech.ADJ:
             # decl_which decl_var case number gender comparison stem_key ending_len ending age freq
@@ -94,8 +88,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
             else:
                 kwargs["ending"] = ""
                 age_idx = 8
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         elif pos == PartOfSpeech.V:
             # conj_which conj_var tense voice mood person number stem_key ending_len ending age freq
@@ -114,8 +108,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
             else:
                 kwargs["ending"] = ""
                 age_idx = 9
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         elif pos == PartOfSpeech.VPAR:
             # decl_which decl_var case number gender tense voice mood stem_key ending_len ending age freq
@@ -135,8 +129,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
             else:
                 kwargs["ending"] = ""
                 age_idx = 10
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         elif pos == PartOfSpeech.SUPINE:
             # decl_which decl_var case number gender stem_key ending_len ending age freq
@@ -153,8 +147,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
             else:
                 kwargs["ending"] = ""
                 age_idx = 7
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         elif pos == PartOfSpeech.PRON:
             # decl_which decl_var case number gender stem_key ending_len ending age freq
@@ -171,8 +165,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
             else:
                 kwargs["ending"] = ""
                 age_idx = 7
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         elif pos == PartOfSpeech.NUM:
             # decl_which decl_var case number gender numeral_sort stem_key ending_len ending age freq
@@ -190,8 +184,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
             else:
                 kwargs["ending"] = ""
                 age_idx = 8
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         elif pos in (PartOfSpeech.ADV, PartOfSpeech.PREP, PartOfSpeech.CONJ, PartOfSpeech.INTERJ):
             # Simpler: limited fields, just comparison/case + stem_key ending_len age freq
@@ -233,8 +227,8 @@ def _parse_inflection(pos: PartOfSpeech, tokens: list[str], line_num: int) -> In
                     kwargs["ending"] = ""
                     age_idx = 2
 
-            kwargs["age"] = _safe_enum(Age, tokens[age_idx], Age.X)
-            kwargs["freq"] = _safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
+            kwargs["age"] = safe_enum(Age, tokens[age_idx], Age.X)
+            kwargs["freq"] = safe_enum(Frequency, tokens[age_idx + 1], Frequency.X)
 
         else:
             return None

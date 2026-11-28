@@ -432,6 +432,7 @@ def test_paradigm_generator_picks_entry_by_token():
     """paradigm_generator: PROPN → capitalized entry, NOUN → lowercase; other
     parts of speech follow the token's spelling unless sentence-initial."""
     import spacy
+
     from latincy_lexicon.spacy import ParadigmGenerator, _wants_proper_entry
 
     nlp = spacy.blank("la")

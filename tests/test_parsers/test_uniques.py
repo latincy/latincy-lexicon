@@ -1,7 +1,7 @@
 """Tests for UNIQUES parser."""
 
-from tests.conftest import VENDOR_DIR, skip_no_vendor
 from latincy_lexicon.parsers.uniques import parse_uniques
+from tests.conftest import VENDOR_DIR, skip_no_vendor
 
 
 @skip_no_vendor

@@ -6,15 +6,16 @@ and uses the intersection to post-filter the WW parses returned by analyze().
 """
 
 import json
-import pytest
 from pathlib import Path
+
+import pytest
 
 from latincy_lexicon.analyzer import (
     Analyzer,
     Parse,
     _has_macrons,
-    _strip_macrons,
     _parse_ud_morph,
+    _strip_macrons,
 )
 
 ANALYZER_JSON = Path(__file__).parent.parent / "data" / "json" / "analyzer.json"

@@ -1,8 +1,7 @@
 """Tests for the Lewis & Short TEI parser."""
 
-from tests.conftest import LS_TEI, skip_no_ls
 from latincy_lexicon.parsers.lewis_short import iter_lewis_short, parse_lewis_short
-
+from tests.conftest import LS_TEI, skip_no_ls
 
 # A trimmed TEI fragment exercising: macron/breve orth, pos, itype, a homograph
 # pair, nested senses, and inline markup that must be flattened out of `text`.

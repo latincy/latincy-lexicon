@@ -17,11 +17,8 @@ import json
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
-
 
 from latincy_lexicon.align.normalize import normalize_latin
-
 
 _MACRON_CHARS = frozenset("āēīōūȳĀĒĪŌŪȲ")
 
@@ -38,7 +35,14 @@ def _strip_macrons(s: str) -> str:
 
 
 def _parse_ud_morph(morph: str) -> dict[str, str]:
-    return dict(p.split("=", 1) for p in morph.split("|")) if morph else {}
+    """UD feature string ``A=x|B=y`` → ``{"A": "x", "B": "y"}``; ``""`` → ``{}``.
+
+    Shared by the analyzer, :mod:`latincy_lexicon.generator` and the spaCy
+    ``paradigm_generator``. A part without ``=`` is skipped.
+    """
+    if not morph:
+        return {}
+    return dict(p.split("=", 1) for p in morph.split("|") if "=" in p)
 
 
 # Mapping from Parse attribute name → (UD key, {WW value → UD value})

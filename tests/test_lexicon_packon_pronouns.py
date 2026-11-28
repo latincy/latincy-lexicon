@@ -23,7 +23,6 @@ from pathlib import Path
 
 import pytest
 
-
 LEXICON_JSON = Path(__file__).parent.parent / "data" / "json" / "lexicon.json"
 
 skip_no_data = pytest.mark.skipif(

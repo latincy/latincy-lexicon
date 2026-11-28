@@ -1,9 +1,8 @@
 """Tests for the Generator class."""
 
-import json
-import pytest
 from pathlib import Path
 
+import pytest
 
 ANALYZER_JSON = Path(__file__).parent.parent / "data" / "json" / "analyzer.json"
 
@@ -499,8 +498,8 @@ class TestGenerateUniques:
         """
         forms = self.gen.generate("absum")
         surfaces = {f.form for f in forms}
-        assert "aforem" in surfaces, f"absum missing UNIQUE 'aforem'"
-        assert "afores" in surfaces, f"absum missing UNIQUE 'afores'"
+        assert "aforem" in surfaces, "absum missing UNIQUE 'aforem'"
+        assert "afores" in surfaces, "absum missing UNIQUE 'afores'"
 
     def test_unique_forms_have_feats(self):
         """Unique forms should have UD feature strings, not empty."""
