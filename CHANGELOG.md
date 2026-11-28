@@ -196,11 +196,6 @@ Includes [0.13.1] below, which was not published separately.
 - With the PACKON change above, Ritchie's: 76 tokens change against the previous
   candidate, all in pronouns: `quidam` ×40, `idem` ×15, `qua` ×15, `quisque` ×3,
   `quisquam` ×2, `quonam`.
-- The `quivis` lexicon entry (added for PACKON pronouns) was keyed `quivis`, so
-  the lemma `quiuis` did not find it. Keyed `quiuis` now, like every other entry.
-- The four analyzer and ranking fixes above change 150 of 13,018 token glosses on
-  one edition (133 + 17), 146 outside `PROPN`: `iam` ×31, `diu` ×12, `gladius`
-  ×10, `spes` ×15, `occido` ×10, `suum` ×17.
 
 ## [0.13.1] — unreleased
 
