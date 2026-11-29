@@ -341,7 +341,7 @@ class WhitakersWords:
                     pos_match = _rank_by_context(pos_match, token)
                 if len(pos_other) > 1:
                     pos_other = _rank_by_context(pos_other, token)
-                ranked = pos_match + pos_other
+                ranked = _lexicalized_participle_first(pos_match + pos_other)
                 token._.ww = ranked + aside
                 # Best-fit gloss: first semicolon-delimited clause from top parse
                 if ranked:
@@ -973,6 +973,26 @@ def _is_plural_only(meaning: str) -> bool:
     """
     parts = split_glosses(meaning) if meaning else []
     return bool(parts) and "(pl.)" in parts[0]
+
+
+def _is_present_stem_participle(parse: dict) -> bool:
+    """True for a present participle or gerundive parse (built on stem 1/2)."""
+    return parse.get("pos") == "VPAR" and (parse.get("tense"), parse.get("voice")) in (
+        ("PRES", "ACTIVE"), ("FUT", "PASSIVE"),
+    )
+
+
+def _lexicalized_participle_first(ranked: list) -> list:
+    """Put present participle and gerundive parses after the form's N/ADJ parses.
+
+    WW lists many of these forms as entries of their own (``ardens`` "burning",
+    ``continens`` "mainland", ``iurandum`` "oath") with a sense the verb's
+    gloss lacks, so when the form has such an entry its gloss comes first.
+    """
+    if not any(p.get("pos") in ("N", "ADJ") for p in ranked):
+        return ranked
+    rest = [p for p in ranked if not _is_present_stem_participle(p)]
+    return rest + [p for p in ranked if _is_present_stem_participle(p)]
 
 
 def _rank_by_context(parse_dicts: list, token: Token) -> list:

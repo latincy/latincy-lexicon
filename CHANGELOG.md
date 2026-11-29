@@ -207,6 +207,15 @@ Includes [0.13.1] below, which was not published separately.
   `proper=`: `PROPN` takes the capitalized entry, `NOUN` the lowercase one, other
   parts of speech follow the token's capital unless it starts the sentence
   (`Puniceum` "Carthaginian", `puniceum` "scarlet").
+- The analyzer had no present participles or gerundives (and so no gerunds):
+  verb stems were indexed as participle stems only for stem keys 3 and 4, while
+  INFLECTS builds these forms on the present stem. `amans`, `legens`, `audiens`,
+  `amandus`, `monendo`, `capiendi` now parse.
+- `whitakers_words` ranks a form's own N/ADJ entry above the new present
+  participle or gerundive parse (`ardente` "burning", `continentem` "mainland",
+  `iurando` "oath"), so existing glosses hold. Ritchie's: 3 tokens change,
+  `suspicans` ×2 ("fin." → "mistrust, suspect") and `adstantes` ("stand
+  at/on/by" → "stand at/on/by/near").
 
 ## [0.13.1] — unreleased
 

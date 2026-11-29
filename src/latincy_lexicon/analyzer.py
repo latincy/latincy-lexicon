@@ -388,13 +388,17 @@ class Analyzer:
     def _pos_variants(pos: str, stem_key: int) -> list[str]:
         """Return POS values to index a stem under.
 
-        Verb entries (V) also need to be findable under VPAR and SUPINE
-        for stem3/stem4 lookups, since those inflections use different POS codes.
+        Verb entries (V) are also findable under VPAR (participles, gerundive)
+        for every stem key: INFLECTS builds the present participle and the
+        gerundive from stem 1 (``amans``, ``legendus``; class 5 from stem 2),
+        the perfect passive and future active participles from stem 4. SUPINE
+        rules use stem 4 only.
         """
         variants = [pos]
         if pos == "V":
-            if stem_key in (3, 4):
-                variants.extend(["VPAR", "SUPINE"])
+            variants.append("VPAR")
+            if stem_key == 4:
+                variants.append("SUPINE")
         return variants
 
     def analyze(self, form: str) -> list[Parse]:
