@@ -276,6 +276,19 @@ def test_shadowed_entry_keeps_cells_its_sibling_cannot_fill(gen):
                                    Number="Sing", **PERF3)
 
 
+def test_greek_and_latin_declension_do_not_shadow_each_other(gen):
+    # aspis N 3 1 (age E) beside N 3 7 (freq C): both acc. pl. stay clean
+    acc = {f.form for f in gen.generate("aspis")
+           if f.feats == "Case=Acc|Gender=Fem|Number=Plur"}
+    assert {"aspides", "aspidas"} <= acc
+    gen_sg = {f.form for f in gen.generate("ascesis")
+              if f.feats == "Case=Gen|Gender=Fem|Number=Sing"}
+    assert {"ascesis", "asceseos"} <= gen_sg
+    # same-declension period twins still shadow (lacus 2nd behind 4th)
+    assert gen._shadowed_entry_ids("lacus")
+    assert not gen._shadowed_entry_ids("aspis")
+
+
 def test_attested_keeps_same_sense_siblings_together(gen):
     clean = {f.form for f in gen.generate("adsto", pos="V", attested="adstaturus")}
     assert {"adstat", "adstaturus"} <= clean

@@ -229,6 +229,20 @@ def _freq_rank(entry: dict) -> int:
     return "ABCDEFINM".index(freq) if len(freq) == 1 and freq in "ABCDEFINM" else 9
 
 
+# INFLECTS noun variants for "Greek" declensions (N 1 6-8, 2 6-9, 3 6-9).
+_GREEK_NOUN_DECL: frozenset[tuple[int, int]] = frozenset(
+    {(1, 6), (1, 7), (1, 8), (2, 6), (2, 7), (2, 8), (2, 9),
+     (3, 6), (3, 7), (3, 8), (3, 9)}
+)
+
+
+def _is_greek_noun(entry: dict) -> bool:
+    """True if *entry* is a noun in one of WW's Greek declension variants."""
+    return entry["pos"] == "N" and (
+        (entry.get("decl_which"), entry.get("decl_var")) in _GREEK_NOUN_DECL
+    )
+
+
 def _first_sense(entry: dict) -> str:
     """An entry's meaning up to the first ``;`` (lowercased, trimmed)."""
     return (entry.get("meaning") or "").split(";")[0].strip().lower()
@@ -707,9 +721,12 @@ class Generator:
         a sibling of the same POS with the same first sense (meaning text up to
         the first ``;``) has a higher frequency code: WW's medieval ``eo`` V 1 1
         (freq F, age F → ``eat``, ``eare``) behind the classical V 6 1 (freq A),
-        or archaic ``arfuit`` beside ``adfuit``. Returns ``{id: shadowing
-        siblings}``; a shadowed entry's form is an alternate in the cells those
-        siblings fill (see :meth:`_generate_entries`).
+        or archaic ``arfuit`` beside ``adfuit``. A noun in a Greek declension
+        and one in a Latin declension never shadow each other: both are good
+        Latin (``aspides`` / ``aspidas``), and WW's freq code does not choose
+        between them. Returns ``{id: shadowing siblings}``; a shadowed entry's
+        form is an alternate in the cells those siblings fill (see
+        :meth:`_generate_entries`).
         """
         entries = self._lemma_index.get(normalize_latin(lemma), [])
         out: dict[int, list[dict]] = {}
@@ -723,6 +740,7 @@ class Generator:
                 and s["pos"] == e["pos"]
                 and _first_sense(s) == sense
                 and _freq_rank(s) < _freq_rank(e)
+                and _is_greek_noun(s) == _is_greek_noun(e)
             ]
             if over:
                 out[e["id"]] = over
