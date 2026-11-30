@@ -777,16 +777,17 @@ class Generator:
             cache = {}
         shadowed = self._shadowed_entry_ids(lemma)
         all_forms: list[Form] = []
-        index: dict[tuple[str, str], Form] = {}
+        index: dict[tuple[str, str], int] = {}
 
         def add(f: Form) -> None:
+            # Copy on write: forms may come from *cache*, so never mutate one.
             key = (f.form, f.feats)
-            prev = index.get(key)
-            if prev is None:
-                index[key] = f
+            i = index.get(key)
+            if i is None:
+                index[key] = len(all_forms)
                 all_forms.append(f)
-            elif prev.alternate and not f.alternate:
-                prev.alternate = False
+            elif all_forms[i].alternate and not f.alternate:
+                all_forms[i] = replace(all_forms[i], alternate=False)
 
         for entry in entries:
             over = shadowed.get(entry["id"])
@@ -797,7 +798,9 @@ class Generator:
                 if not f.alternate
             }
             for f in self._entry_forms(entry, lemma, cache):
-                add(replace(f, alternate=f.alternate or f.feats in filled))
+                if not f.alternate and f.feats in filled:
+                    f = replace(f, alternate=True)
+                add(f)
 
         # Add matching UNIQUES (irregular forms sharing POS + decl class)
         # Track which class keys to search plus the entry for UPOS resolution
