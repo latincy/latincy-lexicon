@@ -23,7 +23,7 @@ verb with the same first sense and the same frequency code (F), so the
 generator's duplicate rule (period-specific entry behind a more frequent
 same-sense sibling) chooses neither and the default paradigm listed both
 conjugations in every present-system cell. Lewis & Short has only the
-3rd-conjugation verb (degunere, "to taste", Festus p. 71). The 1st-conjugation
+3rd-conjugation verb (degunere, "to taste"; cf. Festus (per L&S)). The 1st-conjugation
 forms are kept as alternates (include_variants=True); the DICTLINE codes are
 left as they are.
 """
