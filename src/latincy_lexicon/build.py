@@ -1220,6 +1220,7 @@ def _analyzer_payload(
                 "gender", "noun_kind", "verb_kind", "pronoun_kind",
                 "comparison", "numeral_sort",
                 "age", "area", "geo", "freq", "source", "meaning",
+                "shadowed",  # set only by an override (OVR-008)
             ) if k in e
         })
 

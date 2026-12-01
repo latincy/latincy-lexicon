@@ -1,0 +1,34 @@
+id = "OVR-008"
+date = 2026-12-01
+author = "patrick@diyclassics.org"
+status = "active"
+
+[target]
+# deguno "taste": WW has V 1 1 (age X, freq F) and V 3 1 (age D, freq F), same
+# first sense. Equal freq, so the generator's duplicate rule picks neither and
+# the default paradigm mixed both conjugations (degunat / degunit). Mark the
+# 1st-conjugation entry; the 3rd-conjugation one stays canonical.
+lemma = "degun"
+pos = "V"
+decl_which = 1
+decl_var = 1
+
+[change]
+field = "shadowed"
+to = true
+
+reason = """
+Whitaker's Words codes deguno "taste" twice, as a 1st- and a 3rd-conjugation
+verb with the same first sense and the same frequency code (F), so the
+generator's duplicate rule (period-specific entry behind a more frequent
+same-sense sibling) chooses neither and the default paradigm listed both
+conjugations in every present-system cell. Lewis & Short has only the
+3rd-conjugation verb (degunere, "to taste", Festus p. 71). The 1st-conjugation
+forms are kept as alternates (include_variants=True); the DICTLINE codes are
+left as they are.
+"""
+reason_short = "deguno: 3rd conjugation canonical (Lewis & Short degunere); 1st-conjugation forms are alternates."
+
+refs = [
+    "https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0059:entry=degunere",
+]

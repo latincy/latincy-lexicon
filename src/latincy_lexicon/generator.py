@@ -724,13 +724,25 @@ class Generator:
         or archaic ``arfuit`` beside ``adfuit``. A noun in a Greek declension
         and one in a Latin declension never shadow each other: both are good
         Latin (``aspides`` / ``aspidas``), and WW's freq code does not choose
-        between them. Returns ``{id: shadowing siblings}``; a shadowed entry's
-        form is an alternate in the cells those siblings fill (see
-        :meth:`_generate_entries`).
+        between them. An entry an override marks ``shadowed`` is shadowed by
+        its unmarked same-POS, same-first-sense siblings whatever its age and
+        freq (``deguno`` V 1 1 behind V 3 1, OVR-008). Returns
+        ``{id: shadowing siblings}``; a shadowed entry's form is an alternate
+        in the cells those siblings fill (see :meth:`_generate_entries`).
         """
         entries = self._lemma_index.get(normalize_latin(lemma), [])
         out: dict[int, list[dict]] = {}
         for e in entries:
+            if e.get("shadowed"):
+                sense = _first_sense(e)
+                over = [
+                    s for s in entries
+                    if s is not e and not s.get("shadowed")
+                    and s["pos"] == e["pos"] and _first_sense(s) == sense
+                ]
+                if over:
+                    out[e["id"]] = over
+                continue
             if e.get("age", "X") == "X":
                 continue
             sense = _first_sense(e)

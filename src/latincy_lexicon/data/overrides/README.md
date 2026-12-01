@@ -120,6 +120,13 @@ A change whose value the target entry already has writes nothing and adds no
 of its changes: OVR-007 sets `decl_var` and `noun_kind` on eight names, and only
 `Sulpicius` (coded kind `P`) takes the second.
 
+### Fields beyond DICTLINE
+
+`field = "shadowed"`, `to = true` (OVR-008) adds a field DICTLINE does not have:
+the generator treats the entry as a duplicate of its same-POS, same-first-sense
+siblings, so its forms are alternates wherever a sibling fills the cell, whatever
+its `age` and `freq`. The provenance record's `original_value` is `null`.
+
 ## ID scheme
 
 - `OVR-001`, `OVR-002`, … monotonically assigned, never reused, never renumbered.

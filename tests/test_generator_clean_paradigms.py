@@ -289,6 +289,19 @@ def test_greek_and_latin_declension_do_not_shadow_each_other(gen):
     assert not gen._shadowed_entry_ids("aspis")
 
 
+def test_override_shadowed_entry_deguno(gen):
+    # OVR-008: deguno V 1 1 and V 3 1 tie on freq; the 1st conjugation is
+    # marked shadowed, so the default paradigm is 3rd conjugation only
+    pres3 = dict(Tense="Pres", Person="3", Number="Sing", Mood="Ind",
+                 Voice="Act", VerbForm="Fin")
+    assert _cell(gen, "deguno", "V", **pres3) == [("degunit", False)]
+    assert ("degunat", True) in _cell(gen, "deguno", "V",
+                                      include_variants=True, **pres3)
+    inf = {f.form for f in gen.generate("deguno")
+           if "VerbForm=Inf" in f.feats and "Voice=Act" in f.feats}
+    assert inf == {"degunere"}
+
+
 def test_attested_keeps_same_sense_siblings_together(gen):
     clean = {f.form for f in gen.generate("adsto", pos="V", attested="adstaturus")}
     assert {"adstat", "adstaturus"} <= clean

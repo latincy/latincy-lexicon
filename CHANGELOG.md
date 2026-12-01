@@ -119,6 +119,13 @@ Includes [0.13.1] below, which was not published separately.
   alternate; citation `Mercurius, Mercuri, m.` (was `Mercurii`). `Sulpicius`, coded
   noun kind P (person), is also recoded kind N (name), which is what selects the
   `-i` genitive. Personal names taking `-i`: 40 → 48.
+- `deguno` "taste" is coded V 1 1 and V 3 1 in DICTLINE, same sense and freq F;
+  the default paradigm listed both conjugations (`degunat`, `degunit`). Override
+  OVR-008 (`src/latincy_lexicon/data/overrides/OVR-008-deguno-third-conjugation.toml`)
+  makes the 3rd conjugation canonical, as in Lewis & Short (`degunere`): default
+  paradigm 282 → 158 forms; 1st-conj forms are alternates. An entry an override
+  marks `shadowed` is treated as a duplicate of its same-sense sibling whatever
+  its `age` and `freq`.
 - **`whitakers_words` glossed proper names as unrelated words** when the
   inflected form segments as one: `Medeam` → medeor "heal, cure", `Circe` →
   circus "race course", `Argus` → arguo, `Elide` → elido. For a `PROPN` token, a
