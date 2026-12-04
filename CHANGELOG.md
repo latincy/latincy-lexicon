@@ -5,7 +5,7 @@ Claude with reviews for accuracy and completeness by PJB. This decision was made
 ensure that the changelog is always consistently and comprehensively aligned with the
 latest changes to the codebase.*
 
-## [0.14.0] — unreleased
+## [0.14.0] — 2026-12-04
 
 Includes [0.13.1] below, which was not published separately.
 
