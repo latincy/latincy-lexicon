@@ -446,7 +446,12 @@ class Analyzer:
             min_base = 1 if tackon == "dem" else 2
             if form_key.endswith(tackon) and len(form_lower) >= len(tackon) + min_base:
                 base = form_lower[:-len(tackon)]
-                parses.extend(self._packon_parses(tackon, self._try_splits(form, base)))
+                splits = self._try_splits(form, base)
+                # A one-letter base (`i` of `idem`) is read only as the pronoun,
+                # not as `i` "go!" (eo).
+                if len(base) < 2:
+                    splits = [p for p in splits if p.pos == "PRON"]
+                parses.extend(self._packon_parses(tackon, splits))
                 # `-dam` assimilates a final m: quendam, quandam, quorundam.
                 if tackon == "dam" and base.endswith("n"):
                     base_m = base[:-1] + "m"

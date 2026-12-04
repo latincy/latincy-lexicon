@@ -2,7 +2,7 @@
 
 [![PyPI version](https://img.shields.io/badge/pypi-v0.14.0-orange.svg)](https://pypi.org/project/latincy-lexicon/)
 [![Python versions](https://img.shields.io/pypi/pyversions/latincy-lexicon.svg)](https://pypi.org/project/latincy-lexicon/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/latincy/latincy-lexicon/blob/main/LICENSE)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 **Whitaker's Words as LatinCy pipeline components for Latin NLP.**
@@ -215,8 +215,8 @@ Sense data has also been drawn from the Perseus Project's digitized version of L
 
 ## License
 
-The original Python code in this project is released under the [MIT License](LICENSE).
+The original Python code in this project is released under the [MIT License](https://github.com/latincy/latincy-lexicon/blob/main/LICENSE).
 
-The Whitaker's Words data and analysis logic incorporated in this project are copyright William A. Whitaker (1936–2010) and distributed under his original permissive license (see [LICENSE](LICENSE) for full text).
+The Whitaker's Words data and analysis logic incorporated in this project are copyright William A. Whitaker (1936–2010) and distributed under his original permissive license (see [LICENSE](https://github.com/latincy/latincy-lexicon/blob/main/LICENSE) for full text).
 
 Perseus Project's [Lewis & Short](https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0059) dictionary is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

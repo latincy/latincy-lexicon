@@ -84,3 +84,20 @@ def test_participle_without_own_entry_keeps_its_place(analyzer):
 
     parses = [p.to_dict() for p in analyzer.analyze("suspicans")]
     assert _lexicalized_participle_first(parses)[0]["lemma"] == "suspicor"
+
+
+def test_verb_tagged_participle_keeps_its_verb_gloss():
+    """`parentem` tagged VERB (lemma pareo): the participle parse is not moved
+    behind the N homograph `parens` "parent", which fails the POS filter."""
+    import spacy
+    from spacy.tokens import Doc
+
+    import latincy_lexicon.spacy  # noqa: F401 — registers whitakers_words
+
+    nlp = spacy.blank("la")
+    nlp.add_pipe("whitakers_words")
+    doc = Doc(nlp.vocab, words=["parentem"], lemmas=["pareo"], pos=["VERB"],
+              morphs=["Case=Acc|Number=Sing|Tense=Pres|VerbForm=Part|Voice=Act"])
+    tok = nlp(doc)[0]
+    assert tok._.ww[0]["pos"] == "VPAR"
+    assert tok._.gloss != "parent"

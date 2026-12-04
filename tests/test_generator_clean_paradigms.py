@@ -317,6 +317,7 @@ def test_no_bare_endings_from_empty_stems(gen):
     ("duco", "duc", "duce"), ("adduco", "adduc", "adduce"), ("edico", "edic", "edice"),
     ("facio", "fac", "face"),
     ("rego", "rege", "reg"), ("capio", "cape", "cap"), ("conficio", "confice", "confic"),
+    ("adlicio", "adlicie", "adlici"),  # stem2 keeps the -i
 ])
 def test_third_conj_imperative_2sg(gen, lemma, standard, alternate):
     """dic/duc/fac and compounds take the bare stem (A&G §182); every other

@@ -193,9 +193,15 @@ def _is_finite_alternate(
             and person == "2" and number == "Sing" and pres_stem):
         stem = pres_stem[:-1] if third_io else pres_stem
         short = (pres_stem == "faci") if third_io else stem.endswith(_SHORT_IMP_STEMS)
-        return form != (stem if short else stem + "e")
+        if short:
+            return form != stem
+        # WW builds the imperative on stem2. Where a 3rd-io verb's stem2 keeps
+        # the -i (adlicio: stem2 `adlici`), its only -e form is `adlicie`.
+        if third_io:
+            return form not in (stem + "e", pres_stem + "e")
+        return form != stem + "e"
     # Present-system ending validation catches wrong-conj/wrong-stem present
-    # artefacts (audio's `audbam` for `audiebam`). Skipped for 3rd-io verbs
+    # artifacts (audio's `audbam` for `audiebam`). Skipped for 3rd-io verbs
     # (WW V 3 1 with a present stem in -i): they build some present forms on
     # the consonant stem (capio → canonical `capere`), which the present-stem
     # prefix test would mis-flag.
@@ -213,7 +219,9 @@ def _is_finite_alternate(
     return False
 
 
-def _is_inf_alternate(form, tense, voice, perf_stem, conj=None) -> bool:
+def _is_inf_alternate(
+    form: str, tense: str, voice: str, perf_stem: str, conj: int | None = None,
+) -> bool:
     if tense in _PERF_SYS_TENSES:
         if perf_stem and not form.startswith(perf_stem):
             return True

@@ -292,7 +292,7 @@ class Form:
 
     ``alternate`` marks a form that is real Latin but not part of the
     canonical textbook paradigm — Plautine sigmatic forms (``amasso``),
-    archaic infinitives (``amarier``), wrong-stem homonym artefacts, and
+    archaic infinitives (``amarier``), wrong-stem homonym artifacts, and
     similar. ``generate()`` drops these by default; pass
     ``include_variants=True`` for the exhaustive set (NLP coverage).
     """
@@ -636,7 +636,7 @@ class Generator:
                 filtered out. These are real Latin but not part of the
                 canonical paradigm: archaic/rare nominal forms (``puellabus``),
                 redundant frequency siblings (``regium``), proper-noun-sense
-                artefacts (deity ``Deus`` under common ``deus``), and verb
+                artifacts (deity ``Deus`` under common ``deus``), and verb
                 alternates (Plautine ``amasso``, archaic infinitive ``amarier``).
                 Set ``True`` to recover the full exhaustive set — best for NLP
                 consumers (form→lemma coverage) that want every attested form.
@@ -1040,7 +1040,7 @@ class Generator:
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, pos, entry)
-                # (d) proper-noun-sense artefact: a capitalized surface under a
+                # (d) proper-noun-sense artifact: a capitalized surface under a
                 #     lowercase (common-noun) lemma. WW stores ``deus`` as a
                 #     single capitalized entry (``De``→``Deus``) that conflates
                 #     the Christian-God proper sense with the common "god". For

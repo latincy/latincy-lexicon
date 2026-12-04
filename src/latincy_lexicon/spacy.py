@@ -341,7 +341,9 @@ class WhitakersWords:
                     pos_match = _rank_by_context(pos_match, token)
                 if len(pos_other) > 1:
                     pos_other = _rank_by_context(pos_other, token)
-                ranked = _lexicalized_participle_first(pos_match + pos_other)
+                # Reorder within the POS matches only: a VERB-tagged participle
+                # (`parentem`) keeps its verb parse over an N/ADJ homograph.
+                ranked = _lexicalized_participle_first(pos_match) + pos_other
                 token._.ww = ranked + aside
                 # Best-fit gloss: first semicolon-delimited clause from top parse
                 if ranked:

@@ -196,3 +196,10 @@ def test_idem_parses_and_glosses(analyzer, nlp):
     doc = Doc(nlp.vocab, words=["idem"], lemmas=["idem"], pos=["DET"],
               morphs=["Case=Nom|Gender=Masc|Number=Sing"])
     assert nlp(doc)[0]._.gloss.startswith("same")
+
+
+def test_idem_does_not_parse_as_eo_imperative(analyzer):
+    """The one-letter base of `idem` is read only as the pronoun, not `i` "go!"."""
+    parses = analyzer.analyze("idem")
+    assert parses[0].lemma == "idem"
+    assert ("eo", "V") not in _lemmas(analyzer, "idem")
