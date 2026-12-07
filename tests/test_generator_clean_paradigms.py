@@ -302,6 +302,50 @@ def test_override_shadowed_entry_deguno(gen):
     assert inf == {"degunere"}
 
 
+@pytest.mark.parametrize("lemma,active", [
+    ("hortor", "hortat"), ("sequor", "seque"), ("loquor", "loquit"),
+])
+def test_deponent_active_forms_are_alternates(gen, lemma, active):
+    clean = gen.generate(lemma)
+    finite_act = [f.form for f in clean if "Voice=Act" in f.feats
+                  and "VerbForm=Part" not in f.feats]
+    assert finite_act == [], lemma
+    every = gen.generate(lemma, include_variants=True)
+    assert any(f.form == active and f.alternate for f in every)
+    # participles and gerundive stay
+    parts = {f.form for f in clean if "VerbForm=Part" in f.feats}
+    assert parts, lemma
+
+
+def test_deponent_keeps_passive_forms(gen):
+    clean = {f.form for f in gen.generate("hortor")}
+    assert {"hortor", "hortatur", "hortari", "hortare", "hortans",
+            "hortaturus", "hortatus", "hortandus"} <= clean
+
+
+@pytest.mark.parametrize("lemma,gone,kept", [
+    ("facio", {"faci", "facitur", "facior"}, {"factus", "faciendus", "facere"}),
+    ("patefacio", {"patefaci", "patefacitur"}, {"patefactus", "patefacere"}),
+])
+def test_facio_present_passive_is_alternate(gen, lemma, gone, kept):
+    clean = {f.form for f in gen.generate(lemma)}
+    assert not clean & gone, lemma
+    assert kept <= clean, lemma
+    every = {f.form for f in gen.generate(lemma, include_variants=True)}
+    assert gone <= every, lemma
+
+
+def test_prefix_compound_of_facio_keeps_its_passive(gen):
+    clean = {f.form for f in gen.generate("conficio")}
+    assert {"conficitur", "confici"} <= clean
+
+
+def test_possum_has_no_future_infinitive(gen):
+    clean = {f.form for f in gen.generate("possum")}
+    assert "potfore" not in clean
+    assert {"posse", "potuisse"} <= clean
+
+
 def test_attested_keeps_same_sense_siblings_together(gen):
     clean = {f.form for f in gen.generate("adsto", pos="V", attested="adstaturus")}
     assert {"adstat", "adstaturus"} <= clean

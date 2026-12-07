@@ -902,6 +902,24 @@ class Generator:
             # Class 8 is WW's parallel sigmatic paradigm (amasso, capso): all
             # of its forms are alternates.
             sigmatic = entry.get("decl_which") == SIGMATIC_CLASS
+            # A deponent's finite and infinitive forms are passive in form;
+            # the active ones the generic rules emit (hortat, seque, hortare
+            # as infinitive) are alternates. Participles, gerundive and supine
+            # are unaffected.
+            deponent = entry.get("verb_kind") == "DEP"
+            # possum (V 5 2) has no future infinitive: the class-5 rule
+            # `fore` on stem2 gives `potfore`.
+            no_fut_inf = (entry.get("decl_which"), entry.get("decl_var")) == (5, 2)
+            # facio and its compounds that keep -facio (patefacio, calefacio)
+            # take their present-system passive from fio (fit, patefieri); the
+            # regular 3rd-io passive (facitur, faci) is an alternate. The
+            # perfect passive (factus) and gerundive (faciendus) are not
+            # affected; prefix compounds in -ficio (conficior) are untouched.
+            fio_passive = (
+                (entry.get("stem1") or "").endswith("faci")
+                and (entry.get("decl_which"), entry.get("decl_var")) == (3, 1)
+                and entry.get("verb_kind") != "SEMIDEP"
+            )
             v_rules = self._matching_rules(entry)
             vpar_rules = self._matching_vpar_rules(entry)
             # A period-specific or less frequent rule (age != 'X' or
@@ -928,8 +946,16 @@ class Generator:
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, "V", entry)
-                alt = sigmatic or by_codes(rule) or is_verb_form_alternate(
-                    surface, rule, pres_stem, perf_stem, conj, third_io
+                alt = (
+                    sigmatic or by_codes(rule)
+                    or (deponent and rule.get("voice") == "ACTIVE")
+                    or (no_fut_inf and rule.get("mood") == "INF"
+                        and rule.get("tense") == "FUT")
+                    or (fio_passive and rule.get("voice") == "PASSIVE"
+                        and rule.get("tense") in ("PRES", "IMPF", "FUT"))
+                    or is_verb_form_alternate(
+                        surface, rule, pres_stem, perf_stem, conj, third_io
+                    )
                 )
                 forms.append(Form(
                     form=surface, lemma=lemma, upos=upos, feats=feats,
