@@ -30,7 +30,7 @@ for token in doc:
 # scribit      write
 ```
 
-<<PJB: CHECK>> Morphological analysis (`token._.ww`) also works out of the box. Reinflection and paradigms (`paradigm_generator`) need an `analyzer.json`, which you build once from the bundled data (`latincy-lexicon build` — see [Data Setup](#data-setup)):
+Morphological analysis (`token._.ww`) also works out of the box. Reinflection and paradigms (`paradigm_generator`) need an `analyzer.json`, which you build once from the bundled data (`latincy-lexicon build` — see [Data Setup](#data-setup)):
 
 ```python
 nlp.add_pipe("paradigm_generator", config={"analyzer_path": "data/json/analyzer.json"})
@@ -68,15 +68,15 @@ uv pip install -e ".[dev,spacy]"
 
 ## Data Setup
 
-<<PJB: CHECK>> Dictionary glosses and morphological analysis (`token._.ww`) need **no setup** — `whitakers_words` loads the bundled lexicon and analyzer on first use (see [Quick Start](#quick-start)).
+Dictionary glosses and morphological analysis (`token._.ww`) need **no setup** — `whitakers_words` loads the bundled lexicon and analyzer on first use (see [Quick Start](#quick-start)).
 
-<<PJB: CHECK>> Reinflection and paradigm generation (`paradigm_generator`) need an `analyzer.json`, which you build once from the bundled data:
+Reinflection and paradigm generation (`paradigm_generator`) need an `analyzer.json`, which you build once from the bundled data:
 
 ```bash
 latincy-lexicon build
 ```
 
-This parses the bundled DICTLINE, INFLECTS, UNIQUES, and ADDONS files, applies patches (sum/esse, pronoun endings), reconstructs headwords, and writes `analyzer.json` and `lexicon.json` to `data/json/`. <<PJB: CHECK>> Pass `analyzer_path="data/json/analyzer.json"` to `paradigm_generator`; `whitakers_words` also accepts it, to use the prebuilt file instead of its in-memory build.
+This parses the bundled DICTLINE, INFLECTS, UNIQUES, and ADDONS files, applies patches (sum/esse, pronoun endings), reconstructs headwords, and writes `analyzer.json` and `lexicon.json` to `data/json/`. Pass `analyzer_path="data/json/analyzer.json"` to `paradigm_generator`; `whitakers_words` also accepts it, to use the prebuilt file instead of its in-memory build.
 
 ## Usage
 
@@ -125,7 +125,7 @@ doc[0]._.lewis_short
 # [{"id": "n1605"}]
 ```
 
-<<PJB: CHECK>> (also the two example outputs and the code blocks below) The wheel ships the L&S index and sense store, not the entry store, so with no configuration a handle is the entry id only. For entry fields, POS ranking of homographs, and article text, build the entry store from the Perseus TEI ([`lat.ls.perseus-eng2.xml`](https://github.com/PerseusDL/lexica/blob/master/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng2.xml)) and pass its path:
+The wheel ships the L&S index and sense store, not the entry store, so with no configuration a handle is the entry id only. For entry fields, POS ranking of homographs, and article text, build the entry store from the Perseus TEI ([`lat.ls.perseus-eng2.xml`](https://github.com/PerseusDL/lexica/blob/master/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng2.xml)) and pass its path:
 
 ```bash
 latincy-lexicon build-ls --tei lat.ls.perseus-eng2.xml --output-dir ls_data --no-senses
@@ -138,7 +138,7 @@ nlp.add_pipe("lewis_short", config={"ls_store_path": "ls_data/lewis_short.json"}
 
 Token extensions:
 
-- <<PJB: CHECK>> `token._.lewis_short` — list of L&S entry handles for the token's lemma. With the entry store, homographs are ranked best-first by POS compatibility and handles carry `id`, `key`, `orth`, `pos`, `gen`, `itype`; pass `config={"include_text": True}` to inline the full article text, or fetch it on demand via `nlp.get_pipe("lewis_short").get_entry(id)`. Without it, handles are `{"id": ...}` in index order and `get_entry` returns `None`.
+- `token._.lewis_short` — list of L&S entry handles for the token's lemma. With the entry store, homographs are ranked best-first by POS compatibility and handles carry `id`, `key`, `orth`, `pos`, `gen`, `itype`; pass `config={"include_text": True}` to inline the full article text, or fetch it on demand via `nlp.get_pipe("lewis_short").get_entry(id)`. Without it, handles are `{"id": ...}` in index order and `get_entry` returns `None`.
 - `token._.lewis_short_senses` — `None` by default. Pass `config={"attach_senses": True}` to populate it with the **top-ranked** entry's structured senses as a lean list of `{"level", "n", "display_gloss"}` dicts. Opt-in because the sense store is ~154 MB once loaded (17 MB gzipped; loaded lazily on first use). Full sense detail — raw `gloss`, `citations`, `sameAs` linked-data ids — stays available via `nlp.get_pipe("lewis_short").get_senses(id)`.
 
 No sense *selection* is performed — all senses of the top-ranked entry are attached in dictionary order; picking the contextually right one is future WSD work.
