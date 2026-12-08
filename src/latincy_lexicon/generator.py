@@ -200,6 +200,42 @@ _VPAR_VARIANT_CLASSES = {6, 7}
 _VERB_CELL_FIELDS = ("tense", "voice", "mood", "person", "number", "case_val", "gender")
 
 
+_FINITE_MOODS = ("IND", "SUB", "IMP")
+_PRES_SYS = ("PRES", "IMPF", "FUT")
+_PERF_SYS = ("PERF", "PLUP", "FUTP")
+
+
+def _verb_kind_allows(entry: dict, rule: dict) -> bool:
+    """Whether WORDS accepts a V rule for *entry*'s verb kind.
+
+    INFLECTS is keyed by conjugation only, so its rules give every verb a full
+    active and passive. WORDS filters them by DICTLINE verb kind
+    (``Allowed_Stem``, ``words_engine-list_sweep.adb``); this ports those
+    checks, and rejected forms are not generated:
+
+    - DEP: no active indicative, subjunctive, imperative or infinitive, except
+      the future active infinitive (``hortat``, ``seque``, ``hortare`` inf.).
+    - SEMIDEP: no present-system passive and no perfect-system active in the
+      indicative, subjunctive and imperative (``audetur``, ``ausi``).
+    - IMPERS: 3rd person only (``pluis``). WORDS also rejects the infinitive
+      (person 0); it is kept here (``pluere``, ``oportere``).
+    """
+    kind = entry.get("verb_kind")
+    voice, mood, tense = rule.get("voice"), rule.get("mood"), rule.get("tense")
+    if kind == "DEP":
+        if voice == "ACTIVE" and mood == "INF" and tense == "FUT":
+            return True
+        return not (voice == "ACTIVE" and mood in (*_FINITE_MOODS, "INF"))
+    if kind == "SEMIDEP" and mood in _FINITE_MOODS:
+        return not (
+            (voice == "PASSIVE" and tense in _PRES_SYS)
+            or (voice == "ACTIVE" and tense in _PERF_SYS)
+        )
+    if kind == "IMPERS" and mood != "INF":
+        return str(rule.get("person")) == "3"
+    return True
+
+
 def _verb_cell(rule: dict) -> tuple:
     return tuple(rule.get(k) for k in _VERB_CELL_FIELDS)
 
@@ -902,11 +938,6 @@ class Generator:
             # Class 8 is WW's parallel sigmatic paradigm (amasso, capso): all
             # of its forms are alternates.
             sigmatic = entry.get("decl_which") == SIGMATIC_CLASS
-            # A deponent's finite and infinitive forms are passive in form;
-            # the active ones the generic rules emit (hortat, seque, hortare
-            # as infinitive) are alternates. Participles, gerundive and supine
-            # are unaffected.
-            deponent = entry.get("verb_kind") == "DEP"
             # possum (V 5 2) has no future infinitive: the class-5 rule
             # `fore` on stem2 gives `potfore`.
             no_fut_inf = (entry.get("decl_which"), entry.get("decl_var")) == (5, 2)
@@ -943,12 +974,13 @@ class Generator:
                 stem = stems.get(rule["stem_key"], "")
                 if stem is None or stem == "zzz":
                     continue
+                if not _verb_kind_allows(entry, rule):
+                    continue
                 ending = rule.get("ending", "")
                 surface = stem + ending
                 feats = _build_feats(rule, "V", entry)
                 alt = (
                     sigmatic or by_codes(rule)
-                    or (deponent and rule.get("voice") == "ACTIVE")
                     or (no_fut_inf and rule.get("mood") == "INF"
                         and rule.get("tense") == "FUT")
                     or (fio_passive and rule.get("voice") == "PASSIVE"

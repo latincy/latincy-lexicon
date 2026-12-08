@@ -58,10 +58,18 @@ Includes [0.13.1] below, which was not published separately.
   fills. 48 entries (32 V, 14 N, 2 PRON), e.g. medieval `eo` V 1 1 (`eare`,
   `evit`), archaic `adsum` `arfu-`, late `lacus` 2nd decl. Cells only the
   duplicate fills stay clean (`adsto` `adstaturus`, `incolo` `incolatum`).
-- Deponent verbs (777 entries coded DEP): active finite and infinitive forms are
-  alternates. The default paradigm had a full active (`hortat`, `seque`, active
-  infinitive `hortare`). Participles, gerundive and supine are unchanged. `hortor`
-  192 → 155 forms.
+- **Generator: verb forms are filtered by DICTLINE verb kind, as WORDS does**
+  (`Allowed_Stem`). INFLECTS is keyed by conjugation only, so every verb got a full
+  active and passive. Rejected forms are no longer generated, even with
+  `include_variants=True`:
+  - DEP (777 entries): no active finite or infinitive forms except the future
+    infinitive (`hortat`, `seque`, active infinitive `hortare`). `hortor` 192 → 155.
+  - SEMIDEP (72): no present-system passive and no perfect-system active in the
+    indicative, subjunctive and imperative (`audetur`, `ausi`). `audeo` 223 → 154.
+  - IMPERS (67): 3rd person only. WORDS also rejects the infinitive; it is kept
+    (`oportere`). `oporteo` "it is right" 157 → 86.
+
+  Participles, gerundive and supine are unchanged.
 - `facio` and 72 compounds that keep `-facio` (`patefacio`, `calefacio`): the
   present-system passive (`facitur`, `faci`) is an alternate, as these verbs take
   it from `fio`. `factus`, `faciendus` and the `-ficio` compounds (`conficitur`)

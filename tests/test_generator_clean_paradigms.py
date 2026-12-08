@@ -305,16 +305,33 @@ def test_override_shadowed_entry_deguno(gen):
 @pytest.mark.parametrize("lemma,active", [
     ("hortor", "hortat"), ("sequor", "seque"), ("loquor", "loquit"),
 ])
-def test_deponent_active_forms_are_alternates(gen, lemma, active):
-    clean = gen.generate(lemma)
-    finite_act = [f.form for f in clean if "Voice=Act" in f.feats
+def test_deponent_active_forms_are_not_generated(gen, lemma, active):
+    # WORDS Allowed_Stem: DEP takes no active finite or infinitive forms
+    every = gen.generate(lemma, include_variants=True)
+    finite_act = [f.form for f in every if "Voice=Act" in f.feats
                   and "VerbForm=Part" not in f.feats]
     assert finite_act == [], lemma
-    every = gen.generate(lemma, include_variants=True)
-    assert any(f.form == active and f.alternate for f in every)
+    assert active not in {f.form for f in every}
     # participles and gerundive stay
-    parts = {f.form for f in clean if "VerbForm=Part" in f.feats}
+    parts = {f.form for f in gen.generate(lemma) if "VerbForm=Part" in f.feats}
     assert parts, lemma
+
+
+def test_semideponent_forms_follow_words(gen):
+    every = gen.generate("audeo", include_variants=True)
+    fin = {f.form for f in every if "VerbForm=Fin" in f.feats}
+    assert {"audet", "audebat", "audeat"} <= fin
+    assert not fin & {"audetur", "audebatur", "ausi", "ausit", "auserat"}
+    assert "ausus" in {f.form for f in every}
+
+
+def test_impersonal_entry_is_third_person_only(gen):
+    entry = next(e for e in gen.lookup("oporteo") if e["verb_kind"] == "IMPERS")
+    forms = gen.generate_entry(entry, "oporteo", include_variants=True)
+    persons = {f.feats.split("Person=")[1][0] for f in forms
+               if "Person=" in f.feats}
+    assert persons == {"3"}
+    assert {"oportet", "oportuit", "oportere"} <= {f.form for f in forms}
 
 
 def test_deponent_keeps_passive_forms(gen):
