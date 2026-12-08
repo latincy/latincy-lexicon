@@ -9,8 +9,6 @@ latest changes to the codebase.*
 
 Includes [0.13.1] below, which was not published separately.
 
-<<PJB: CHECK>> this whole section: rewritten short, 2026-12-08 (Claude draft).
-
 ### Added
 - `build_generator()`: a `Generator` from the bundled data, with no build step;
   `Generator.from_payload(payload)` builds one from an analyzer payload.

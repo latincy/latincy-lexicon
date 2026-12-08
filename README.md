@@ -105,7 +105,7 @@ A single component that provides three token extensions:
 With no configuration the component loads **both** bundled data sources — no data files required:
 
 - the **bundled lexicon** (`build_lexicon()`) for glosses + citation forms, keyed by the token's lemma, and
-- the **bundled analyzer** (`build_analyzer()`, `use_bundled_analyzer=True` by default) — the WW stem+ending engine, built in memory from the same bundled data. Both are built on first use (~5 s each) and cached to `~/.cache/latincy-lexicon`; <<PJB: CHECK>> the built lexicon and analyzer JSON are not in the wheel.
+- the **bundled analyzer** (`build_analyzer()`, `use_bundled_analyzer=True` by default) — the WW stem+ending engine, built in memory from the same bundled data. Both are built on first use (~5 s each) and cached to `~/.cache/latincy-lexicon`; the built lexicon and analyzer JSON are not in the wheel.
 
 The analyzer matters even when you only want glosses: the lexicon is lemma-keyed, so when an upstream lemmatizer misses a form (e.g. `contemplemur` left as its own lemma), a lemma-only lookup finds nothing and the token would be dropped. The analyzer segments the surface form, the component looks the entry up by headword, and `token._.gloss` is recovered. `token.lemma_` is never overwritten — the lemmatizer owns it; the corrected citation form surfaces via `token._.lexicon[0]["headword"]` and `token._.ww[0]["lemma"]`.
 
