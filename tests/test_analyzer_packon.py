@@ -282,3 +282,9 @@ def test_nam_lemma_follows_the_base_pronoun(analyzer):
 def test_nam_lemmas_are_lexicon_headwords():
     lexicon = build_lexicon()
     assert "quisnam" in lexicon and "quinam" in lexicon
+
+
+def test_ibidem_adverb_ranks_first(analyzer):
+    # OVR-009: the adverb (DICTLINE freq D) outranks ibis acc. sg. (freq C)
+    parses = analyzer.analyze("ibidem")
+    assert (parses[0].lemma, parses[0].pos) == ("ibidem", "ADV")

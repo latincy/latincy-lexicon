@@ -145,6 +145,10 @@ Includes [0.13.1] below, which was not published separately.
   paradigm 282 → 158 forms; 1st-conj forms are alternates. An entry an override
   marks `shadowed` is treated as a duplicate of its same-sense sibling whatever
   its `age` and `freq`.
+- `ibidem`: the adverb is coded freq D in DICTLINE, below `ibis` "ibis" (freq C),
+  whose acc. sg. is also `ibidem`, so the analyzer ranked the noun first. Override
+  OVR-009 (`src/latincy_lexicon/data/overrides/OVR-009-ibidem-adverb-frequency.toml`)
+  sets the adverb to freq B; it ranks first.
 - **`whitakers_words` glossed proper names as unrelated words** when the
   inflected form segments as one: `Medeam` → medeor "heal, cure", `Circe` →
   circus "race course", `Argus` → arguo, `Elide` → elido. For a `PROPN` token, a

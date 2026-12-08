@@ -1,0 +1,22 @@
+id = "OVR-009"
+date = 2026-12-08
+author = "patrick@diyclassics.org"
+status = "active"
+
+[target]
+lemma = "ibidem"
+pos = "ADV"
+
+[change]
+field = "freq"
+to = "B"
+
+reason = """
+DICTLINE codes the adverb ibidem "in that very place" freq D, below the noun ibis
+"ibis" (freq C), whose acc. sg. is also spelled ibidem. The analyzer ranks parses
+by freq, so the bird ranked first. The adverb is the common reading (PJB ruling,
+2026-12-08); freq B puts it first.
+"""
+reason_short = "ibidem: adverb freq D → B, so it ranks above ibis acc. sg."
+
+refs = []
