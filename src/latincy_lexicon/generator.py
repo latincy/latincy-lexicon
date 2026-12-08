@@ -529,12 +529,13 @@ class Generator:
             headwords={int(k): v for k, v in data["headwords"].items()},
         )
 
-    # Manual overrides for UNIQUE forms where prefix-based resolution
-    # picks the wrong (or too narrow) source lemma, or where the form is
-    # an orphan idiom that should not be sprayed across the fallback class.
-    # Each entry maps a (form, pos, decl_which, decl_var) tuple to the set
-    # of lemma headwords that should claim the unique; an empty list means
-    # "drop this unique entirely". Resolved to entry IDs at load time.
+    # The lemma each UNIQUES.LAT line belongs to. UNIQUES.LAT names no
+    # lemma (WORDS returns a unique's own parse and meaning and never links
+    # it to a DICTLINE entry), so every bundled line is bound here, by its
+    # meaning. Each entry maps a (form, pos, decl_which, decl_var) tuple to
+    # the lemma headwords that claim the unique; an empty list means "not
+    # generated". A unique with no entry here is not generated either.
+    # Resolved to entry IDs at load time.
     _UNIQUE_LEMMA_OVERRIDES: dict[tuple, list[str]] = {
         # vult/vultis are the standard 3sg/2pl present indicative of volo,
         # but the prefix matcher prefers the rare same-class alt vulo (stem
@@ -586,6 +587,50 @@ class Generator:
         ("chodchod", "PRON", 1, 7): [],
         # `ec` "(h)(a)ec" belongs to hic, not to every PRON 3 1 entry (istic).
         ("ec", "PRON", 3, 1): ["hic"],
+        ("eadem", "PRON", 4, 2): ["idem"],
+        ("eundem", "PRON", 4, 2): ["idem"],
+        ("eodem", "PRON", 4, 2): ["idem"],
+        # Verbs.
+        ("agatur", "V", 3, 1): ["ago"],
+        ("agantur", "V", 3, 1): ["ago"],
+        ("afore", "V", 5, 1): ["absum", "apsum"],
+        ("aforem", "V", 5, 1): ["absum", "apsum"],
+        ("afores", "V", 5, 1): ["absum", "apsum"],
+        ("aforet", "V", 5, 1): ["absum", "apsum"],
+        ("aforemus", "V", 5, 1): ["absum", "apsum"],
+        ("aforetis", "V", 5, 1): ["absum", "apsum"],
+        ("aforent", "V", 5, 1): ["absum", "apsum"],
+        ("adesdum", "V", 5, 1): ["adsum"],
+        ("mavis", "V", 6, 2): ["malo"],
+        ("mavult", "V", 6, 2): ["malo"],
+        ("mavultis", "V", 6, 2): ["malo"],
+        ("viden", "V", 2, 1): ["video"],
+        # `cedo`, `cette` "give here!" is a defective verb of its own (L&S
+        # cedo 2), not `cedo` "go" or any other ce- verb; DICTLINE has no
+        # entry for it.
+        ("cedo", "V", 3, 1): [],
+        ("cette", "V", 3, 1): [],
+        # Nouns and adjectives.
+        ("chely", "N", 9, 9): ["chelys"],
+        ("chelyn", "N", 9, 9): ["chelys"],
+        ("deus", "N", 2, 1): ["deus"],
+        ("di", "N", 2, 1): ["deus"],
+        ("dii", "N", 2, 1): ["deus"],
+        ("dis", "N", 2, 1): ["deus"],
+        ("diis", "N", 2, 1): ["deus"],
+        ("boum", "N", 3, 1): ["bos"],
+        ("bobus", "N", 3, 1): ["bos"],
+        ("mensuum", "N", 3, 3): ["mensis"],
+        ("rusi", "N", 3, 1): ["rus"],
+        ("mare", "ADJ", 3, 1): ["mas"],
+        ("mi", "ADJ", 1, 1): ["meus"],
+        ("exspes", "ADJ", 3, 1): ["exspes"],
+        # Fragments with no DICTLINE lemma of their part of speech: `nonus`
+        # "nine asses" (nonussis), `republicae` (res publica), the noun
+        # `quantumcumque` (DICTLINE has only the adverb).
+        ("nonus", "N", 3, 3): [],
+        ("republicae", "N", 5, 1): [],
+        ("quantumcumque", "N", 2, 2): [],
     }
 
     #: Uniques that are not generated: UNIQUES.LAT codes `uniuscuiusque` as
@@ -593,8 +638,11 @@ class Generator:
     _UNIQUE_DROPS: frozenset[tuple[str, str, str]] = frozenset({
         ("uniuscuiusque", "PRON", "ACC"),
     })
-    #: Uniques that are alternates: UNIQUES.LAT marks `ec` age E (early).
-    _UNIQUE_ALTERNATES: frozenset[tuple[str, str]] = frozenset({("ec", "PRON")})
+    #: Uniques that are alternates: UNIQUES.LAT marks `ec` age E (early);
+    #: `rusi` is an "ancient form" beside the locative `ruri`.
+    _UNIQUE_ALTERNATES: frozenset[tuple[str, str]] = frozenset({
+        ("ec", "PRON"), ("rusi", "N"),
+    })
 
     def _build_caches(self) -> None:
         """Build lookup structures for generation."""
@@ -612,12 +660,6 @@ class Generator:
             key = (rule["pos"], rule["decl_which"], rule["decl_var"])
             self._rules.setdefault(key, []).append(rule)
 
-        # (pos, decl_which, decl_var) → list of DICTLINE entries (for UNIQUES resolution)
-        entries_by_class: dict[tuple, list[dict]] = {}
-        for entry in self._entries:
-            k = (entry["pos"], entry["decl_which"], entry["decl_var"])
-            entries_by_class.setdefault(k, []).append(entry)
-
         # (pos, decl_which, decl_var) → list of UNIQUES dicts, plus a
         # supplementary entry_id → UNIQUES index. The class index is how a
         # lemma's own-class uniques are found; the by-source index lets a unique
@@ -634,9 +676,8 @@ class Generator:
                 continue
             key = (u["pos"], u.get("decl_which", 0), u.get("decl_var", 0))
             self._uniques_index.setdefault(key, []).append(u)
-            # Resolve which DICTLINE entry/entries this UNIQUE belongs to.
-            # Manual overrides take precedence; otherwise fall back to prefix
-            # matching against same-class stems.
+            # Resolve which DICTLINE entry/entries this UNIQUE belongs to,
+            # from its binding in ``_UNIQUE_LEMMA_OVERRIDES``.
             override_key = (u["form"], *key)
             override_lemmas = self._UNIQUE_LEMMA_OVERRIDES.get(override_key)
             if override_lemmas is not None:
@@ -665,68 +706,11 @@ class Generator:
                             normalize_latin(lemma), []
                         ).append(u)
             else:
-                u["_source_entry_ids"] = self._resolve_unique_source(u, entries_by_class)
+                # Unbound: not generated (WORDS never ties a unique to an entry).
+                u["_source_entry_ids"] = set()
             # Index by resolved source entry id (skip orphans with None).
             for eid in (u["_source_entry_ids"] or ()):
                 self._uniques_by_source.setdefault(eid, []).append(u)
-
-    @staticmethod
-    def _resolve_unique_source(
-        unique: dict, entries_by_class: dict[tuple, list[dict]],
-    ) -> set[int] | None:
-        """Find DICTLINE entries that a UNIQUE form most likely belongs to.
-
-        Uses common-prefix matching between the unique's surface form and each
-        candidate entry's stems. Returns the set of entry IDs whose stems share
-        at least one character of prefix with the form (within the most
-        specific class that has any matches), or ``None`` if no entry shares
-        any prefix (orphan forms like ``necessest`` then fall through to all
-        matching classes — preserving legacy behavior).
-
-        Permissive multi-attach matters because a unique form like ``vult``
-        could be the inflection of multiple semantically-overlapping lemmas
-        in the same morphological class (here ``volo`` and the rare alt
-        ``vulo``). Attaching to *all* entries with any prefix overlap keeps
-        common forms attached to common lemmas while still excluding
-        unrelated lemmas like ``malo``/``nolo`` which share no prefix at all.
-        """
-        form = unique["form"]
-        u_pos = unique["pos"]
-        u_dw = unique.get("decl_which", 0)
-        u_dv = unique.get("decl_var", 0)
-
-        matched_ids: set[int] = set()
-
-        # Require a 2-char prefix overlap to claim a unique. 1-char is too
-        # permissive (every 'r-' word matches every other 'r-' word) and
-        # full longest-match is too strict (loses common forms like ``vult``
-        # to obscure same-class lemmas like ``vulo``). Two characters is the
-        # sweet spot: ``bo`` separates ``bos`` from ``bestia``, ``vo``/``vu``
-        # both attach ``vult`` to volo and vulo, but ``ru`` keeps ``rusi``
-        # away from ``rex``.
-        min_prefix = 2
-
-        for cls_key in [(u_pos, u_dw, u_dv), (u_pos, u_dw, 0), (u_pos, 0, 0)]:
-            for entry in entries_by_class.get(cls_key, []):
-                for si in (1, 2, 3, 4):
-                    stem = entry.get(f"stem{si}", "")
-                    if not stem or stem == "zzz":
-                        continue
-                    # For stems shorter than min_prefix, require the whole
-                    # stem to be a prefix of the form (covers single-letter
-                    # stems like sum's "s").
-                    target = min(min_prefix, len(stem))
-                    if (
-                        len(form) >= target
-                        and len(stem) >= target
-                        and stem[:target] == form[:target]
-                    ):
-                        matched_ids.add(entry["id"])
-                        break
-            if matched_ids:
-                break  # Stop cascading once we have matches in a more specific class
-
-        return matched_ids if matched_ids else None
 
     def lookup(self, lemma: str) -> list[dict]:
         """Look up DICTLINE entries for a lemma.
@@ -985,12 +969,8 @@ class Generator:
 
         for cls_key, ref_entry in matched_classes.items():
             for u in self._uniques_index.get(cls_key, []):
-                # Skip if this UNIQUE is bound to specific source entries
-                # and none of them are in the current lemma's entries.
-                # ``_source_entry_ids`` is None for unresolved/orphan uniques
-                # which fall through to all matching classes (legacy behavior).
-                source_ids = u.get("_source_entry_ids")
-                if source_ids is not None and not (source_ids & lemma_entry_ids):
+                # Only uniques bound to one of this lemma's entries.
+                if not (u.get("_source_entry_ids", set()) & lemma_entry_ids):
                     continue
                 upos = _ud_pos(ref_entry)
                 if not u["form"]:

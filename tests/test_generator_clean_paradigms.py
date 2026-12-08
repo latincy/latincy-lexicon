@@ -682,3 +682,46 @@ def test_hic_iste_ille_paradigms(gen):
         abl_f = [f.form for f in gen.generate(lemma)
                  if "Case=Abl" in f.feats and "Gender=Fem" in f.feats]
         assert abl_f == [form], lemma
+
+
+# --- UNIQUES.LAT forms belong to one word each --------------------------------
+# UNIQUES.LAT names no lemma. The generator used to guess one by a 2-letter
+# prefix, which put `boum` under `bonitas`, `cedo` under `capio`, `di` under
+# `diabolus`, and `chely` under every indeclinable noun.
+
+
+def test_every_bundled_unique_is_bound(gen):
+    unbound = [
+        (u["form"], u["pos"])
+        for u in gen._uniques
+        if (u["form"], u["pos"], u.get("decl_which", 0), u.get("decl_var", 0))
+        not in gen._UNIQUE_LEMMA_OVERRIDES
+    ]
+    assert unbound == []
+
+
+@pytest.mark.parametrize("lemma,stray", [
+    ("bonitas", "boum"), ("bombyx", "bobus"), ("capio", "cedo"), ("cado", "cette"),
+    ("diabolus", "di"), ("discipulus", "dis"), ("decanus", "deus"), ("abba", "chely"),
+    ("miliarius", "mi"), ("mens", "mensuum"), ("rumor", "rusi"), ("agnosco", "agatur"),
+    ("expers", "exspes"), ("res", "republicae"), ("nox", "nonus"), ("assum", "afore"),
+])
+def test_unique_not_attached_to_other_words(gen, lemma, stray):
+    forms = {f.form for f in gen.generate(lemma, include_variants=True)}
+    assert stray not in forms
+
+
+@pytest.mark.parametrize("lemma,forms", [
+    ("bos", {"boum", "bobus"}), ("deus", {"di", "dii", "dis", "diis"}), ("meus", {"mi"}),
+    ("chelys", {"chely", "chelyn"}), ("absum", {"afore", "aforet"}), ("malo", {"mavis", "mavult"}),
+    ("video", {"viden"}), ("ago", {"agatur"}), ("mensis", {"mensuum"}),
+])
+def test_unique_attached_to_its_own_word(gen, lemma, forms):
+    got = {f.form for f in gen.generate(lemma, include_variants=True)}
+    assert forms <= got
+
+
+def test_rusi_is_alternate(gen):
+    rusi = [f for f in gen.generate("rus", include_variants=True) if f.form == "rusi"]
+    assert rusi and all(f.alternate for f in rusi)
+    assert "rusi" not in {f.form for f in gen.generate("rus")}

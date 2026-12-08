@@ -66,6 +66,12 @@ Includes [0.13.1] below, which was not published separately.
 - `-dem` attaches only to `idem`: `mercedem` is `merces` (was `merx`), `equidem`
   the adverb (was `equus`). `Aulidem` and `Iliadem`, which had only a `-dem`
   parse, now have none.
+- Generator: irregular forms from `UNIQUES.LAT` were listed under
+  unrelated words that share their first two letters (`boum` under `bonitas`,
+  `cedo` under `capio`, `di` under `diabolus`), or, with no such word, under every
+  word of their class (`chely` under `abba`). Each now belongs to its own word
+  (`boum` → `bos`, `di` → `deus`); `cedo`, `cette` "give here!", which has no
+  dictionary entry, is not generated.
 - Generator: present participle and gerundive of `eo`, `volo`, `nolo`, `malo`,
   `inquam` (`iens, euntis`); no bare endings as forms (`abactus` → `or`); 2sg
   imperatives (`dic`, `duc`, `fac`; `rege`, `cape`); `vult`, `vis` belong to
