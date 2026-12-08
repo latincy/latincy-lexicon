@@ -11,7 +11,6 @@ pos = "ADV"
 field = "freq"
 to = "B"
 
-# <<PJB: CHECK>> reason and freq B
 reason = """
 DICTLINE codes the adverb ibidem "in that very place" freq D, below the noun ibis
 "ibis" (freq C), whose acc. sg. is also spelled ibidem. The analyzer ranks parses

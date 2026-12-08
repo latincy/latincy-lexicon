@@ -214,9 +214,9 @@ Includes [0.13.1] below, which was not published separately.
   `Generator` (`generate("qu")`). Now `qui` (relative, adjectival), `quis`
   (interrogative, substantive indefinite), `aliquis` / `aliqui`, `hic`, `istic`,
   `idem`. `hic` had only the adverb in the lexicon; its pronoun entry was under `h`.
-  <<PJB: CHECK>> `ist` is the PRON 3 1 entry (`istic`, `istaec`, `istoc`), a
+  `ist` is the PRON 3 1 entry (`istic`, `istaec`, `istoc`), a
   separate lemma from `iste` (PRON 6 1): `istunc`, `istaec` lemmatize as `istic`.
-- <<PJB: CHECK>> **Generator: pronoun paradigms.**
+- **Generator: pronoun paradigms.**
   - Compound pronouns (`quidam`, `quisque`, `quisquam`, `quicumque`, `quilibet`,
     `quivis`, `quispiam`, `quisnam`, `quinam`) are built from DICTLINE's PACK
     entries as qu- form + tackon, with `m` → `n` before `-dam`: `quendam`,
@@ -230,7 +230,7 @@ Includes [0.13.1] below, which was not published separately.
   - Alternates: dat./abl. pl. `quis` beside `quibus`; indefinite `qua` under
     `qui` / `quis`; `-lubet`, `-cunque`; the plural of `quisquam` (DICTLINE: "no
     pl."); `ec` (hic).
-- <<PJB: CHECK>> `ille`, `iste`, `ipse` had no ablative singular feminine: INFLECTS.LAT
+- `ille`, `iste`, `ipse` had no ablative singular feminine: INFLECTS.LAT
   has `PRON 6 0 ABL S F a` commented out. The build restores it, so the paradigms
   have `illa` and the analyzer reads `illa`, `ista`, `ipsa` as ablative too. The
   analyzer listed their nominative singular twice; now once.
