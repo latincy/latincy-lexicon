@@ -98,7 +98,7 @@ Includes [0.13.1] below, which was not published separately.
   to `principal_parts.LOWERCASE_DISPLAY_HEADWORDS`, shared with the build.
 - `to_lookup_dict`: the lowercase spelling of a capitalized form never takes a key
   that a listed lemma generates exactly, in either list order: `["marius", "mare"]`
-  gives `mari` → `mare` (0.13.0: `marius`) and `Mari` → `marius`. Over all 35,559
+  gives `mari` → `mare` (0.13.0: `marius`) and `Mari` → `marius`. Over all <<PJB: CHECK>> 35,557
   lemmas, 9,229 capitalized keys get 7,956 lowercase keys; for the other 1,273 the
   lowercase spelling is already a form (`luci` lux, `servi` servus, `claudi` claudus).
 - Verb cells with no clean form, freq A/B lemmas: 7,373 → 497 (rest: `futus`-type
@@ -203,7 +203,7 @@ Includes [0.13.1] below, which was not published separately.
   with `m` → `n`). It replaces the `qui` / `quis` pronoun + tackon parse, except
   for `-que`, which stays the enclitic too (`quaeque` "and which"). Other parses of
   the form are kept and can rank first in the analyzer (`quidam` `qui` ADV,
-  `quisquam` `queo`). `-nam` and `-cum` are unchanged.
+  `quisquam` `queo`). <<PJB: CHECK>> `-cum` is unchanged.
   `quidam` ×40 "who" → "certain".
 - ADDONS parser: a tackon's meaning line, which starts with `TACKON` or `PACKON`,
   was read as a new tackon. This made tackons of `w/hic`, `with`, `of`, `!`,
