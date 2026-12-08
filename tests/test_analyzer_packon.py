@@ -203,3 +203,82 @@ def test_idem_does_not_parse_as_eo_imperative(analyzer):
     parses = analyzer.analyze("idem")
     assert parses[0].lemma == "idem"
     assert ("eo", "V") not in _lemmas(analyzer, "idem")
+
+
+# --- one parse per reading (WW splits qu- over PRON 1 0 .. 1 9) ----------------------------
+
+
+def _visible(p):
+    return (p.lemma, p.pos, p.case, p.number, p.gender, p.tense, p.voice, p.mood,
+            p.person, p.pronoun_kind, p.meaning)
+
+
+@pytest.mark.parametrize("form", ["quemque", "quisque", "quem", "quae", "cuius", "aliquem",
+                                  "quidam", "eius", "eadem", "caelo", "occidit"])
+def test_no_parses_identical_to_a_consumer(analyzer, form):
+    keys = [_visible(p) for p in analyzer.analyze(form)]
+    assert len(keys) == len(set(keys)), form
+
+
+def test_qu_class_variants_give_one_parse_per_kind_and_sense(analyzer):
+    # 0.14.0 candidate: 32 parses, 20 of them `qui` ACC S M from the PRON 1 x lines.
+    parses = analyzer.analyze("quemque")
+    acc = [p for p in parses if (p.lemma, p.case, p.number, p.gender) == ("qui", "ACC", "S", "M")]
+    assert len(acc) == len({(p.pronoun_kind, p.meaning) for p in acc}) <= 4
+    assert len(parses) <= 8
+    assert len(analyzer.analyze("quisque")) <= 25
+
+
+def test_collapsed_reading_keeps_the_commoner_line(analyzer):
+    # `absum` has a freq A line and a freq D line with the same meaning.
+    absum = [p for p in analyzer.analyze("aberat") if p.lemma == "absum"]
+    assert absum and all(p.freq == "A" for p in absum)
+
+
+# --- idem: PRON 4 2 only through -dem, and -dem only on PRON 4 2 --------------------------
+
+
+@pytest.mark.parametrize("form", ["eius", "ea", "eum", "ei", "eo", "i", "ii", "eaque"])
+def test_is_forms_are_not_idem(analyzer, form):
+    lemmas = {p.lemma for p in analyzer.analyze(form)}
+    assert "idem" not in lemmas, lemmas
+
+
+@pytest.mark.parametrize("form", ["eius", "ea", "eum", "eaque"])
+def test_is_forms_keep_is(analyzer, form):
+    assert ("is", "PRON") in _lemmas(analyzer, form)
+
+
+@pytest.mark.parametrize(
+    ("form", "case", "number", "gender"),
+    [("idem", "NOM", "S", "M"), ("eadem", "NOM", "S", "F"), ("eiusdem", "GEN", "S", "X"),
+     ("eundem", "ACC", "S", "M"), ("eandem", "ACC", "S", "F"), ("eorundem", "GEN", "P", "M"),
+     ("iidem", "NOM", "P", "M"), ("eisdem", "DAT", "P", "X")],
+)
+def test_dem_forms_are_idem_not_is(analyzer, form, case, number, gender):
+    parses = analyzer.analyze(form)
+    assert any((p.lemma, p.case, p.number, p.gender) == ("idem", case, number, gender)
+               for p in parses), form
+    assert not {p.lemma for p in parses} & {"is", "eo"}, form
+
+
+def test_dem_does_not_attach_to_other_words(analyzer):
+    # `mercedem` is `merces`, not `merx` + `-dem`; `sedem` not `se` + `-dem`.
+    assert "merx" not in {p.lemma for p in analyzer.analyze("mercedem")}
+    assert "sui" not in {p.lemma for p in analyzer.analyze("sedem")}
+
+
+# --- -nam: quisnam / quinam as the lexicon names them -------------------------------------
+
+
+def test_nam_lemma_follows_the_base_pronoun(analyzer):
+    kinds = {(p.lemma, p.pronoun_kind) for p in analyzer.analyze("quaenam") if p.pos == "PRON"}
+    assert {("quisnam", "INTERR"), ("quinam", "ADJECT")} <= kinds
+    # `quodnam` is only the adjectival `qui` form.
+    assert {p.lemma for p in analyzer.analyze("quodnam") if p.pos == "PRON"} == {"quinam"}
+    assert {p.lemma for p in analyzer.analyze("quidnam") if p.pos == "PRON"} == {"quisnam"}
+
+
+def test_nam_lemmas_are_lexicon_headwords():
+    lexicon = build_lexicon()
+    assert "quisnam" in lexicon and "quinam" in lexicon

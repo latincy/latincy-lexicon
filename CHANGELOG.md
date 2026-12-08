@@ -64,8 +64,10 @@ Includes [0.13.1] below, which was not published separately.
   `include_variants=True`:
   - DEP (777 entries): no active finite or infinitive forms except the future
     infinitive (`hortat`, `seque`, active infinitive `hortare`). `hortor` 192 → 155.
-  - SEMIDEP (72): no present-system passive and no perfect-system active in the
-    indicative, subjunctive and imperative (`audetur`, `ausi`). `audeo` 223 → 154.
+  - SEMIDEP (72): no present-system passive and no perfect-system active
+    (`audetur`, `ausi`). WORDS checks only the indicative, subjunctive and
+    imperative; the infinitives (`auderi`, `ausisse`) are dropped too. `audeo`
+    223 → 152.
   - IMPERS (67): 3rd person only. WORDS also rejects the infinitive; it is kept
     (`oportere`). `oporteo` "it is right" 157 → 86.
 
@@ -182,7 +184,9 @@ Includes [0.13.1] below, which was not published separately.
   archaic duplicate. 743 DICTLINE words share headword, class and gender with an
   earlier one. Each word now keeps
   its parses (a `|` continuation line counts with its main line) and frequency
-  ranks them; `token._.ww` lists more parses for such forms.
+  ranks them; `token._.ww` lists more parses for such forms. Parses identical in
+  lemma, features, pronoun kind and sense are merged, keeping the more frequent
+  DICTLINE line: WW splits `qu-` over ~30 PRON lines.
 - `Parse.age` and `token._.ww[i]["age"]` held the entry's `freq`; now its `age`.
 - `whitakers_words`: a singular token does not take a sense WW marks `(pl.)` when
   it has another parse: `liber` "book" (was "children (pl.)"), `lectum` "bed" (was
@@ -215,7 +219,14 @@ Includes [0.13.1] below, which was not published separately.
   ("same, the same", was "(w/-dem ONLY, idem, eadem, idem) same"). `quinam` and
   `quisnam` are new lexicon keys.
 - Analyzer: `idem` parses (`i` + `-dem`; the base was required to have two
-  letters); `quisnam` / `quaenam` parse as `quisnam`.
+  letters). As in WORDS, `-dem` attaches only to the `idem` entry (PRON 4 2), and
+  that entry parses only with `-dem`: `eius`, `ea` are `is` only, `eadem` `idem`
+  only. Other words lose `-dem` misparses (`sedem` as `sui`, `mercedem` as
+  `merx`); `Aulidem` and `Iliadem`, which had only such a parse, have none.
+- Analyzer: the `-nam` lemma follows the base pronoun, as the lexicon keys do:
+  `quis` → `quisnam`, `qui` → `quinam`.
+- README: `token._.ww` needs no build step (Quick Start, Data Setup). `lewis_short`
+  with no entry store gives ids only; `build-ls` builds the store.
 - INFLECTS PRON 1 8 / 1 9 neuter plural endings are swapped in the build: DICTLINE
   codes the relative and interrogative `qu-` entries 1 9 and `aliqu` 1 8, so the
   relative's neuter plural was `qua` and never `quae`, and `aliqu` gave `aliquae`.

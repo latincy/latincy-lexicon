@@ -149,9 +149,19 @@ _PACKON_LEMMAS = {
     "libet": "quilibet", "lubet": "quilibet",
     "nam": "quisnam",
 }
+# `-nam` has two DICTLINE PACK entries, one per base pronoun, which the build
+# names as it names the qu- pronouns: INTERR "who then?" → `quisnam`, ADJECT
+# "which, I insist" → `quinam`. The compound follows the lemma of the base parse.
+_PACKON_LEMMAS_BY_BASE = {"nam": {"quis": "quisnam", "qui": "quinam"}}
 _PACKON_KEEPS_BASE = {"que"}
 # Stems of the qu- pronoun entries (PRON 1 x) a PACKON attaches to.
 _QU_STEMS = {"qu", "cu"}
+# ADDONS.LAT: TACKON `dem` attaches to PRON 4 2 only (`idem` = `i` + `-dem`), and
+# WORDS (Try_Tackons) drops every other parse of the base, so `eadem` is not
+# `ea` (is). DICTLINE marks the PRON 4 2 entry "(w/-dem ONLY, ...)": it is not
+# parsed without the tackon (`eius` is not `idem`).
+_DEM_TACKON = "dem"
+_DEM_CLASS = ("PRON", 4, 2)
 # Tie-break among one lemma's pronoun parses: the commonest use first.
 _PRONOUN_KIND_ORDER = {"REL": 0, "INTERR": 1, "ADJECT": 3, "INDEF": 4}
 
@@ -291,6 +301,18 @@ class Analyzer:
         # Stem index: (pos, decl_which, decl_var, stem_key) → stem_value → list[entry]
         self._stems: dict[tuple, dict[str, list[dict]]] = {}
         self._word_ids = self._group_continuations(entries)
+        # Sense of each dictionary word: the meaning of its main line. Two
+        # parses of one lemma with the same features and sense read the same
+        # to a consumer, whichever DICTLINE line they came from.
+        self._word_senses: dict[int, str] = {
+            e["id"]: e.get("meaning") or "" for e in entries
+            if self._word_ids[e["id"]] == e["id"]
+        }
+        # Words reached only through the `-dem` tackon (`idem`).
+        self._dem_only_words: set[int] = {
+            self._word_ids[e["id"]] for e in entries
+            if (e["pos"], e["decl_which"], e["decl_var"]) == _DEM_CLASS
+        }
         for entry in entries:
             pos = entry["pos"]
             dw = entry["decl_which"]
@@ -321,9 +343,12 @@ class Analyzer:
 
         # PACKON compounds: lemma → its lexicon entry (from build's PACKON patch).
         # Absent when the payload predates the patch; PACKON parsing is then off.
-        wanted = set(_PACKON_LEMMAS.values())
+        wanted = set(_PACKON_LEMMAS.values()) | {
+            lemma for by_base in _PACKON_LEMMAS_BY_BASE.values()
+            for lemma in by_base.values()
+        }
         # A PRON entry (build's patch) is preferred; DICTLINE's PACK entry is
-        # the fallback (`quisnam` has only that one).
+        # the fallback (`quisnam`, `quinam` have only that one).
         self._packon_entries: dict[str, dict] = {}
         for pos in ("PRON", "PACK"):
             for entry in entries:
@@ -438,7 +463,7 @@ class Analyzer:
                 ))
 
         # 2. Try all stem+ending splits
-        parses.extend(self._try_splits(form, form_lower))
+        parses.extend(self._tackon_filter("", self._try_splits(form, form_lower)))
 
         # 3. Try after stripping enclitics
         for tackon in self._tackons:
@@ -446,11 +471,7 @@ class Analyzer:
             min_base = 1 if tackon == "dem" else 2
             if form_key.endswith(tackon) and len(form_lower) >= len(tackon) + min_base:
                 base = form_lower[:-len(tackon)]
-                splits = self._try_splits(form, base)
-                # A one-letter base (`i` of `idem`) is read only as the pronoun,
-                # not as `i` "go!" (eo).
-                if len(base) < 2:
-                    splits = [p for p in splits if p.pos == "PRON"]
+                splits = self._tackon_filter(tackon, self._try_splits(form, base))
                 parses.extend(self._packon_parses(tackon, splits))
                 # `-dam` assimilates a final m: quendam, quandam, quorundam.
                 if tackon == "dam" and base.endswith("n"):
@@ -463,22 +484,32 @@ class Analyzer:
                         parses.append(p)
 
         # Deduplicate and sort by frequency
-        seen: set[tuple] = set()
+        freq_order = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4, "F": 5, "X": 9}
+        seen: dict[tuple, int] = {}
         unique_parses: list[Parse] = []
         for p in parses:
-            # `word_id` keeps same-spelled words apart: without it the second
-            # of `caelum` "chisel" / `caelum` "sky" was dropped as a duplicate.
-            key = (p.lemma, p.word_id, p.pos, p.case, p.number, p.gender,
-                   p.tense, p.voice, p.mood, p.person)
-            if key not in seen:
-                seen.add(key)
+            # The sense keeps same-spelled words apart (`caelum` "chisel" /
+            # `caelum` "sky"); a `|` continuation line has its main line's
+            # sense. Lines that differ only in class variant (WW splits `qu`
+            # over PRON 1 0 .. 1 9) give one parse per kind and sense.
+            sense = (self._word_senses.get(p.word_id, p.meaning)
+                     if p.word_id is not None else p.meaning)
+            key = (p.lemma, p.pos, p.case, p.number, p.gender, p.tense,
+                   p.voice, p.mood, p.person, p.pronoun_kind, sense)
+            i = seen.get(key)
+            if i is None:
+                seen[key] = len(unique_parses)
                 unique_parses.append(p)
+            elif (freq_order.get(p.freq, 8) < freq_order.get(unique_parses[i].freq, 8)
+                  and not p.meaning.startswith("|")):
+                # Same reading from two lines (`absum` freq A and D): keep the
+                # commoner, which the sort below ranks by.
+                unique_parses[i] = p
 
         # Sort: freq A > B > C > ... > X. Ties keep the order lemmas first
         # appear in; within one lemma, a pronoun's kind (relative before
         # interrogative before indefinite: `qua` "which" before "any"), then
         # DICTLINE order (word id), which lists a word's main sense first.
-        freq_order = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4, "F": 5, "X": 9}
         first_seen: dict[str, int] = {}
         for p in unique_parses:
             first_seen.setdefault(p.lemma, len(first_seen))
@@ -494,6 +525,17 @@ class Analyzer:
 
         return unique_parses
 
+    def _tackon_filter(self, tackon: str, base_parses: list[Parse]) -> list[Parse]:
+        """Keep the base parses a tackon (``""`` for none) can attach to.
+
+        `-dem` takes only the PRON 4 2 word (`idem`), and that word takes only
+        `-dem`: `eadem` is `idem`, not `ea` (is) or `ea` "go!" (eo); `eius`
+        is `is`, not `idem`.
+        """
+        if tackon == _DEM_TACKON:
+            return [p for p in base_parses if p.word_id in self._dem_only_words]
+        return [p for p in base_parses if p.word_id not in self._dem_only_words]
+
     def _packon_parses(self, tackon: str, base_parses: list[Parse]) -> list[Parse]:
         """Turn qu- pronoun parses of a base into the PACKON compound's parses.
 
@@ -501,15 +543,19 @@ class Analyzer:
         number and gender; `cuiusdam` → `cuius` + `-dam`. Other parses of the
         base pass through unchanged.
         """
-        lemma = _PACKON_LEMMAS.get(tackon)
-        entry = self._packon_entries.get(lemma) if lemma else None
-        if entry is None:
+        default = _PACKON_LEMMAS.get(tackon)
+        by_base = _PACKON_LEMMAS_BY_BASE.get(tackon, {})
+        if default is None or default not in self._packon_entries:
             return base_parses
         out: list[Parse] = []
         for p in base_parses:
             if p.pos != "PRON" or p.decl_which != 1 or normalize_latin(p.stem_used) not in _QU_STEMS:
                 out.append(p)
                 continue
+            lemma = by_base.get(p.lemma, default)
+            entry = self._packon_entries.get(lemma)
+            if entry is None:
+                lemma, entry = default, self._packon_entries[default]
             out.append(Parse(
                 form=p.form, lemma=lemma, headword=lemma, pos="PRON",
                 decl_which=p.decl_which, decl_var=p.decl_var,

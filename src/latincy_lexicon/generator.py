@@ -215,8 +215,13 @@ def _verb_kind_allows(entry: dict, rule: dict) -> bool:
 
     - DEP: no active indicative, subjunctive, imperative or infinitive, except
       the future active infinitive (``hortat``, ``seque``, ``hortare`` inf.).
-    - SEMIDEP: no present-system passive and no perfect-system active in the
-      indicative, subjunctive and imperative (``audetur``, ``ausi``).
+    - SEMIDEP: no present-system passive and no perfect-system active
+      (``audetur``, ``ausi``). WORDS checks only the indicative, subjunctive
+      and imperative; the infinitive is checked here too, so the present
+      passive and perfect active infinitives are dropped (``auderi``,
+      ``gauderi``, ``ausisse``: the perfect is ``ausus esse``) and the
+      present active infinitive is kept (``audere``, and ``fieri``, which WW
+      codes active).
     - IMPERS: 3rd person only (``pluis``). WORDS also rejects the infinitive
       (person 0); it is kept here (``pluere``, ``oportere``).
     """
@@ -226,7 +231,7 @@ def _verb_kind_allows(entry: dict, rule: dict) -> bool:
         if voice == "ACTIVE" and mood == "INF" and tense == "FUT":
             return True
         return not (voice == "ACTIVE" and mood in (*_FINITE_MOODS, "INF"))
-    if kind == "SEMIDEP" and mood in _FINITE_MOODS:
+    if kind == "SEMIDEP" and mood in (*_FINITE_MOODS, "INF"):
         return not (
             (voice == "PASSIVE" and tense in _PRES_SYS)
             or (voice == "ACTIVE" and tense in _PERF_SYS)
@@ -750,7 +755,7 @@ class Generator:
             self._generate_entries([entry], lemma), sort, include_variants,
         )
 
-    def _shadowed_entry_ids(self, lemma: str) -> set[int]:
+    def _shadowed_entry_ids(self, lemma: str) -> dict[int, list[dict]]:
         """Ids of *lemma*'s entries that duplicate a more frequent sibling.
 
         An entry is shadowed when it is period-specific (``age`` not ``X``) and
@@ -951,14 +956,27 @@ class Generator:
                 and (entry.get("decl_which"), entry.get("decl_var")) == (3, 1)
                 and entry.get("verb_kind") != "SEMIDEP"
             )
-            v_rules = self._matching_rules(entry)
-            vpar_rules = self._matching_vpar_rules(entry)
+
+            def has_stem(rule: dict) -> bool:
+                stem = stems.get(rule["stem_key"], "")
+                return stem is not None and stem != "zzz"
+
+            # Only rules that yield a form for this entry: a missing stem
+            # (None, ``zzz``) or a verb kind that rejects the rule gives none.
+            v_rules = [
+                r for r in self._matching_rules(entry)
+                if has_stem(r) and _verb_kind_allows(entry, r)
+            ]
+            vpar_rules = [
+                r for r in self._matching_vpar_rules(entry) if has_stem(r)
+            ]
             # A period-specific or less frequent rule (age != 'X' or
             # freq != 'A') is an alternate when its cell also has a standard
-            # rule: fio ``fiere`` (age B, freq C) beside ``fieri``, eo
-            # ``ientis`` (age E) beside ``euntis``. Unlike nominals, age alone
-            # does not flag: WW codes the 3rd-conj gerundive ``-endus`` D and
-            # ``-undus`` B, with no standard rule beside them.
+            # rule that yields a form: fio ``fiere`` (age B, freq C) beside
+            # ``fieri``, eo ``ientis`` (age E) beside ``euntis``. Unlike
+            # nominals, age alone does not flag: WW codes the 3rd-conj
+            # gerundive ``-endus`` D and ``-undus`` B, with no standard rule
+            # beside them.
             covered_cells = {
                 _verb_cell(r) for r in (*v_rules, *vpar_rules)
                 if r.get("freq") == "A" and r.get("age", "X") == "X"
@@ -971,13 +989,7 @@ class Generator:
 
             # Class-specific V rules + generic V 0.0
             for rule in v_rules:
-                stem = stems.get(rule["stem_key"], "")
-                if stem is None or stem == "zzz":
-                    continue
-                if not _verb_kind_allows(entry, rule):
-                    continue
-                ending = rule.get("ending", "")
-                surface = stem + ending
+                surface = stems.get(rule["stem_key"], "") + rule.get("ending", "")
                 feats = _build_feats(rule, "V", entry)
                 alt = (
                     sigmatic or by_codes(rule)
@@ -996,11 +1008,7 @@ class Generator:
 
             # VPAR rules (participles)
             for rule in vpar_rules:
-                stem = stems.get(rule["stem_key"], "")
-                if stem is None or stem == "zzz":
-                    continue
-                ending = rule.get("ending", "")
-                surface = stem + ending
+                surface = stems.get(rule["stem_key"], "") + rule.get("ending", "")
                 feats = _build_feats(rule, "VPAR", entry)
                 alt = sigmatic or by_codes(rule) or is_participle_alternate(
                     surface, rule, pres_stem, sup_stem, conj, has_ppp
@@ -1185,7 +1193,7 @@ class Generator:
         - Class-specific: (VPAR, W, 0) — present active participle
         - Variant-specific: (VPAR, W, V) — the irregular classes keep their
           present participle and gerundive here (eo ``iens, euntis``, volo
-          ``volens``, possum ``potens``)
+          ``volens``)
         - Generic: (VPAR, 0, 0) — PPP and future participles (stem4)
         """
         dw = entry["decl_which"]

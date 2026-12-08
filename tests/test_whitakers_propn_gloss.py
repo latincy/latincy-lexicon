@@ -38,6 +38,7 @@ NAMES = [
     ("Glauce", "Glaux", "bluish gray"),
     ("Iliadem", "Ilias", "Ilium, Troy"),
 ]
+DEM_MISPARSES = {"Aulidem", "Iliadem"}
 
 # (surface = lemma, headword of the rescuing entry, gloss)
 RESCUES = [
@@ -89,8 +90,11 @@ def test_name_takes_lewis_short_gloss_not_the_parse(nlp_ls, word, lemma, wrong):
     assert tok._.gloss != wrong
     # The citation form downstream reads from lexicon[0]: not the other word's.
     assert not tok._.lexicon
-    # The analysis itself is kept.
-    assert tok._.ww
+    # The analysis itself is kept. `Aulidem` and `Iliadem` had only `-dem`
+    # misparses (`Auli`, `Ilia` + `-dem`); `-dem` now attaches to `idem` only,
+    # so they have no analysis.
+    if word not in DEM_MISPARSES:
+        assert tok._.ww
 
 
 @pytest.mark.parametrize("word,lemma", [("Medeam", "Medea"), ("Elide", "Elis"),

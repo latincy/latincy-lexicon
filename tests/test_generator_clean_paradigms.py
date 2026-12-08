@@ -325,6 +325,47 @@ def test_semideponent_forms_follow_words(gen):
     assert "ausus" in {f.form for f in every}
 
 
+@pytest.mark.parametrize("lemma,kept,gone", [
+    ("audeo", {"audere"}, {"auderi", "auderier", "ausisse"}),
+    ("gaudeo", {"gaudere"}, {"gauderi", "gauderier"}),
+    ("soleo", {"solere"}, {"soleri", "solerier"}),
+    ("fido", {"fidere"}, {"fidi", "fidier"}),
+])
+def test_semideponent_infinitives(gen, lemma, kept, gone):
+    # past WORDS, which checks semideponents in finite moods only: no present
+    # passive or perfect active infinitive (the perfect is ``ausus esse``)
+    every = gen.generate(lemma, include_variants=True)
+    inf = {f.form for f in every if "VerbForm=Inf" in f.feats}
+    assert not inf & gone, lemma
+    assert kept <= {f.form for f in gen.generate(lemma)
+                    if "VerbForm=Inf" in f.feats}, lemma
+
+
+def test_fio_compounds_keep_active_coded_infinitive(gen):
+    # WW codes ``fieri`` active, so the semideponent infinitive check keeps it
+    for lemma in ("fio", "patefio"):
+        inf = {f.form for f in gen.generate(lemma) if "VerbForm=Inf" in f.feats}
+        assert lemma[:-1] + "eri" in inf, lemma
+
+
+def test_rule_without_a_stem_does_not_cover_its_cell(gen):
+    # aio's imperfect has a standard rule on stem1 (aiebam) and a freq-B rule
+    # on stem2 (aibam). With stem1 missing, the stem1 rule yields nothing, so
+    # aibam is the cell's only form and must not be hidden as an alternate.
+    entry = dict(next(e for e in gen.lookup("aio") if e["verb_kind"] != "IMPERS"))
+    entry["stem1"] = "zzz"
+    impf1 = [
+        (f.form, f.alternate) for f in gen.generate_entry(entry, "aio")
+        if "Tense=Imp" in f.feats and "Mood=Ind" in f.feats
+        and "Person=1" in f.feats and "Number=Sing" in f.feats
+    ]
+    assert impf1 == [("aibam", False)]
+    # the real entry keeps aibam as an alternate beside aiebam
+    real = _cell(gen, "aio", "V", include_variants=True, Tense="Imp",
+                 Mood="Ind", Person="1", Number="Sing")
+    assert ("aiebam", False) in real and ("aibam", True) in real
+
+
 def test_impersonal_entry_is_third_person_only(gen):
     entry = next(e for e in gen.lookup("oporteo") if e["verb_kind"] == "IMPERS")
     forms = gen.generate_entry(entry, "oporteo", include_variants=True)
