@@ -553,23 +553,53 @@ def _swap_qu_neuter_plural_endings(inflections: list[dict]) -> None:
         r["ending"] = "ae"
 
 
+def _fix_pron6_ablative_feminine(inflections: list[dict]) -> None:
+    """PRON 6 0 (ille, iste, ipse): restore the ABL S F ending `-a`.
+
+    INFLECTS.LAT has `PRON 6 0 ABL S F 1 1 a` commented out and, in the plural
+    block, a live `PRON 6 0 ABL P F 1 2 is`, which only repeats `ABL P X is`.
+    So `illa`, `ista`, `ipsa` had no ablative reading and the paradigms no
+    ablative singular feminine. The redundant plural rule becomes the missing
+    singular one. Idempotent.
+    """
+    def rules(number: str) -> list[dict]:
+        return [
+            r for r in inflections
+            if r["pos"] == "PRON" and (r["decl_which"], r["decl_var"]) == (6, 0)
+            and r["case_val"] == "ABL" and r["number"] == number
+            and r["gender"] == "F"
+        ]
+    if rules("S"):
+        return
+    for r in rules("P"):
+        if r["ending"] == "is":
+            r["number"] = "S"
+            r["ending"] = "a"
+            return
+
+
 def _patch_pronoun_inflections(inflections: list[dict]) -> None:
     """Add missing NOM.S.M/F endings for demonstrative pronouns."""
     _swap_qu_neuter_plural_endings(inflections)
+    _fix_pron6_ablative_feminine(inflections)
     for inf in inflections:
         if (inf["pos"] == "PRON" and inf["decl_which"] == 6 and inf["decl_var"] == 1
                 and inf["case_val"] == "NOM" and inf["number"] == "S"
                 and inf["gender"] == "M"):
             return
 
+    # Headword reconstruction reads the exact class, so 6 1 / 6 2 need their own
+    # nominatives. They repeat the generic PRON 6 0 rules, which every 6 x entry
+    # also takes: the unused fields carry the parser's values ("X", "0"), so the
+    # analyzer merges the two parses (`iste`, `illa` were listed twice).
     for dw, dv, ending, gender in [(6,1,"e","M"), (6,1,"a","F"),
                                     (6,2,"e","M"), (6,2,"a","F")]:
         inflections.append({
             "pos": "PRON", "decl_which": dw, "decl_var": dv,
             "stem_key": 1, "ending": ending,
             "case_val": "NOM", "number": "S", "gender": gender,
-            "tense": None, "voice": None, "mood": None,
-            "person": None, "comparison": None, "numeral_sort": None,
+            "tense": "X", "voice": "X", "mood": "X",
+            "person": "0", "comparison": "X", "numeral_sort": "X",
             "age": "X", "freq": "A",
         })
 
@@ -726,10 +756,10 @@ _LOWERCASE_DISPLAY_HEADWORDS = LOWERCASE_DISPLAY_HEADWORDS
 # Pronouns whose headword reconstruction yields only the stem. WW splits the
 # qu- pronouns across class variants (PRON 1 3 = qua-, 1 4 = quae-, 1 6 = quid,
 # ...), and only 1 1 / 1 2 have a nominative to rebuild `qui` / `quis` from; the
-# other variants, and hic, iste, idem, aliquis, came out as `qu`, `h`, `ist`,
+# other variants, and hic, istic, idem, aliquis, came out as `qu`, `h`, `ist`,
 # `i`, `aliqu`. The lemma follows the kind: interrogative and substantive
 # indefinite → quis (aliquis), relative and adjectival → qui (aliqui).
-_BARE_PRONOUN_HEADWORDS = {"h": "hic", "ist": "iste", "i": "idem"}
+_BARE_PRONOUN_HEADWORDS = {"h": "hic", "ist": "istic", "i": "idem"}
 
 # PACK entries (DICTLINE's qu- stems for the PACKON pronouns, meaning prefixed
 # "(w/-dam)", "(w/-que)", ...): the headword is the compound, not `qu`.
@@ -777,6 +807,12 @@ def _strip_tackon_prefixes(entries: list[dict]) -> None:
     """
     for e in entries:
         if e["pos"] in ("PRON", "PACK") and e.get("meaning"):
+            if e["pos"] == "PACK":
+                # Keep the tackon itself: the generator builds the compound's
+                # forms as qu- form + tackon (`quem` + `dam` = `quendam`).
+                m = _PACK_TACKON_RE.match(e["meaning"])
+                if m:
+                    e["tackon"] = m.group(1).lower()
             e["meaning"] = _WITH_TACKON_PREFIX_RE.sub(r"\1", e["meaning"], count=1)
 
 
@@ -1221,6 +1257,7 @@ def _analyzer_payload(
                 "comparison", "numeral_sort",
                 "age", "area", "geo", "freq", "source", "meaning",
                 "shadowed",  # set only by an override (OVR-008)
+                "tackon",  # PACK entries: the tackon of the compound pronoun
             ) if k in e
         })
 

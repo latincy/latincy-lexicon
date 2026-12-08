@@ -595,3 +595,90 @@ def test_idem_paradigm_carries_dem(gen):
             "eaedem", "iidem"} == clean
     every = {f.form for f in gen.generate("idem", include_variants=True)}
     assert every - clean == {"isdem"}
+
+
+# --- pronoun paradigms -------------------------------------------------------
+
+def _forms(gen, lemma, **kw):
+    return {f.form for f in gen.generate(lemma, **kw)}
+
+
+@pytest.mark.parametrize("lemma,expected", [
+    ("quidam", {"quidam", "quaedam", "quiddam", "quoddam", "cujusdam", "cuidam",
+                "quendam", "quandam", "quodam", "quadam", "quorundam",
+                "quarundam", "quibusdam", "quosdam", "quasdam"}),
+    ("quisque", {"quisque", "quique", "quaeque", "quidque", "quodque",
+                 "cujusque", "cuique", "quemque", "quamque", "quoque", "quaque",
+                 "quorumque", "quarumque", "quibusque", "quosque", "quasque"}),
+    ("quicumque", {"quicumque", "quaecumque", "quodcumque", "cujuscumque",
+                   "cuicumque", "quemcumque", "quamcumque", "quocumque",
+                   "quacumque", "quorumcumque", "quarumcumque", "quibuscumque",
+                   "quoscumque", "quascumque"}),
+    ("quisnam", {"quisnam", "quaenam", "quidnam", "cujusnam", "cuinam",
+                 "quemnam", "quamnam", "quonam", "quanam", "quinam",
+                 "quorumnam", "quarumnam", "quibusnam", "quosnam", "quasnam"}),
+])
+def test_compound_pronoun_paradigm(gen, lemma, expected):
+    # qu- form + tackon, from DICTLINE's PACK entries; m → n before -dam
+    assert _forms(gen, lemma) == expected
+    # the spaCy component asks with pos="PRON" (DET and PRON tokens)
+    assert _forms(gen, lemma, pos="PRON") == expected
+
+
+def test_compound_pronoun_alternates(gen):
+    # dat./abl. pl. `quis-` beside `quibus-`; -lubet / -cunque spellings;
+    # the plural of quisquam, which DICTLINE marks "(no pl.)"
+    assert "quisdam" in _forms(gen, "quidam", include_variants=True) - _forms(gen, "quidam")
+    assert {"quilubet", "quaelubet"} <= (
+        _forms(gen, "quilibet", include_variants=True) - _forms(gen, "quilibet"))
+    assert "quicunque" not in _forms(gen, "quicumque")
+    clean = _forms(gen, "quisquam")
+    assert {"quisquam", "quidquam", "quicquam", "cuiquam", "quemquam"} <= clean
+    assert not clean & {"quorumquam", "quibusquam", "quosquam"}
+
+
+@pytest.mark.parametrize("lemma", ["qui", "quis", "aliquis"])
+def test_qu_pronoun_has_no_foreign_uniques(gen, lemma):
+    every = _forms(gen, lemma, include_variants=True)
+    assert not every & {"unusquisque", "uniuscuiusque", "unicuique", "quemquem",
+                        "quoquo", "quippiam", "quicquam", "quidquid", "chodchod"}
+
+
+def test_qui_and_quis_clean_paradigms(gen):
+    assert _forms(gen, "qui") == {
+        "qui", "quae", "quod", "cujus", "cui", "quem", "quam", "quo", "qua",
+        "quorum", "quarum", "quibus", "quos", "quas"}
+    quis = _forms(gen, "quis")
+    assert {"quis", "quid", "cujus", "cui", "quem", "quibus"} <= quis
+    assert "quod" not in quis
+    # indefinite `qua` (nom. sg. fem., nom./acc. pl. neut.) is an alternate
+    nom_f = [(f.form, f.alternate) for f in gen.generate("qui", include_variants=True)
+             if "Case=Nom" in f.feats and "Gender=Fem" in f.feats
+             and "Number=Sing" in f.feats]
+    assert nom_f == [("quae", False), ("qua", True)]
+
+
+def test_unique_only_pronouns(gen):
+    assert _forms(gen, "quisquis") == {
+        "quisquis", "quidquid", "quicquid", "quodquod", "quemquem", "quoquo"}
+    forms = gen.generate("unusquisque")
+    assert {f.form for f in forms} == {"unusquisque", "uniuscuiusque", "unicuique"}
+    # UNIQUES.LAT also codes `uniuscuiusque` as accusative
+    assert not [f for f in forms if "Case=Acc" in f.feats]
+
+
+def test_hic_iste_ille_paradigms(gen):
+    hic = _forms(gen, "hic", pos="PRON")
+    assert hic == {"hic", "haec", "hoc", "huius", "huic", "hunc", "hanc", "hac",
+                   "hi", "hae", "horum", "harum", "his", "hos", "has"}
+    assert "ec" in _forms(gen, "hic", pos="PRON", include_variants=True)
+    # iste and istic are separate lemmas (the PRON 3 1 entry is istic)
+    iste = _forms(gen, "iste")
+    assert not iste & {"istic", "istunc", "istaec", "istoc", "istuius", "ec"}
+    assert {"istic", "istunc", "istaec"} <= _forms(gen, "istic", pos="PRON")
+    assert "ec" not in _forms(gen, "istic", include_variants=True)
+    # ablative singular feminine (INFLECTS has the rule commented out)
+    for lemma, form in (("ille", "illa"), ("iste", "ista"), ("ipse", "ipsa")):
+        abl_f = [f.form for f in gen.generate(lemma)
+                 if "Case=Abl" in f.feats and "Gender=Fem" in f.feats]
+        assert abl_f == [form], lemma

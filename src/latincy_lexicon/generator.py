@@ -211,6 +211,53 @@ def _is_dem_entry(entry: dict) -> bool:
     )
 
 
+#: Tackons that make a compound pronoun's paradigm (ADDONS.LAT PACKONs). `-cum`
+#: (`quocum`) is left out: it is a preposition on a few ablatives, not a paradigm.
+_PACK_TACKONS = frozenset({
+    "dam", "que", "quam", "cumque", "cunque", "libet", "lubet", "vis", "piam",
+    "nam",
+})
+#: Spelling variants of a tackon: their forms are alternates (`quilubet`).
+_VARIANT_TACKONS = frozenset({"cunque", "lubet"})
+#: Compound pronouns the build adds a PRON lexicon entry for, with the compound
+#: itself as stem (`build._PACKON_PRONOUNS`). Their forms come from DICTLINE's
+#: PACK entries, not from that stem (`quidam` + `em`).
+_COMPOUND_PRONOUN_STEMS = frozenset({
+    "quisquam", "quisque", "quidam", "quispiam", "quilibet", "quiuis",
+    "quicumque",
+})
+
+
+def _pack_tackon(entry: dict) -> str:
+    """The tackon a PACK entry's forms take (`dam` for `quidam`), or ``""``."""
+    if entry.get("pos") != "PACK":
+        return ""
+    tackon = entry.get("tackon") or ""
+    return tackon if tackon in _PACK_TACKONS else ""
+
+
+def _is_compound_stub(entry: dict) -> bool:
+    """The build's PRON entry for a compound pronoun (stem = the compound)."""
+    return (
+        entry.get("pos") == "PRON"
+        and entry.get("stem2") == "zzz"
+        and normalize_latin(entry.get("stem1") or "") in _COMPOUND_PRONOUN_STEMS
+    )
+
+
+def _join_tackon(form: str, tackon: str) -> str:
+    """`quem` + `dam` = `quendam`: INFLECTS leaves the m → n before `-dam` to
+    the program ("handled in algorithm")."""
+    if tackon == "dam" and form.endswith("m"):
+        form = form[:-1] + "n"
+    return form + tackon
+
+
+def _entry_has_pos(entry: dict, pos: str) -> bool:
+    """POS filter for ``generate``: a PACK entry is a pronoun."""
+    return entry["pos"] == pos or (pos == "PRON" and entry["pos"] == "PACK")
+
+
 _FINITE_MOODS = ("IND", "SUB", "IMP")
 _PRES_SYS = ("PRES", "IMPF", "FUT")
 _PERF_SYS = ("PERF", "PLUP", "FUTP")
@@ -519,7 +566,35 @@ class Generator:
         ("iusiurandum", "N", 2, 1): ["iusiurandum"],
         ("iurisiurandi", "N", 2, 1): ["iusiurandum"],
         ("iureiurando", "N", 2, 1): ["iusiurandum"],
+        # Pronoun uniques. Prefix matching bound these to every `qu` stem, so
+        # `qui`, `quis` and `aliquis` listed `quemquem`, `quippiam`,
+        # `unusquisque`. Each goes to its own lemma; `quisquis` and
+        # `unusquisque` have no DICTLINE entry and are generated from their
+        # uniques alone (see ``_unique_only_forms``).
+        ("quisquis", "PRON", 1, 2): ["quisquis"],
+        ("quidquid", "PRON", 1, 6): ["quisquis"],
+        ("quicquid", "PRON", 1, 6): ["quisquis"],
+        ("quodquod", "PRON", 1, 7): ["quisquis"],
+        ("quemquem", "PRON", 1, 0): ["quisquis"],
+        ("quoquo", "PRON", 1, 0): ["quisquis"],
+        ("quicquam", "PRON", 1, 6): ["quisquam"],
+        ("quippiam", "PRON", 1, 0): ["quispiam"],
+        ("unusquisque", "PRON", 1, 0): ["unusquisque"],
+        ("uniuscuiusque", "PRON", 1, 0): ["unusquisque"],
+        ("unicuique", "PRON", 1, 0): ["unusquisque"],
+        # `chodchod` (Vulgate, Ezek. 27:16, a gem) is coded PRON 1 7 "whatever".
+        ("chodchod", "PRON", 1, 7): [],
+        # `ec` "(h)(a)ec" belongs to hic, not to every PRON 3 1 entry (istic).
+        ("ec", "PRON", 3, 1): ["hic"],
     }
+
+    #: Uniques that are not generated: UNIQUES.LAT codes `uniuscuiusque` as
+    #: ACC S M as well as GEN (the accusative is `unumquemque`).
+    _UNIQUE_DROPS: frozenset[tuple[str, str, str]] = frozenset({
+        ("uniuscuiusque", "PRON", "ACC"),
+    })
+    #: Uniques that are alternates: UNIQUES.LAT marks `ec` age E (early).
+    _UNIQUE_ALTERNATES: frozenset[tuple[str, str]] = frozenset({("ec", "PRON")})
 
     def _build_caches(self) -> None:
         """Build lookup structures for generation."""
@@ -552,7 +627,11 @@ class Generator:
         # the unique despite the class mismatch.
         self._uniques_index: dict[tuple, list[dict]] = {}
         self._uniques_by_source: dict[int, list[dict]] = {}
+        # normalized lemma → uniques of a lemma with no DICTLINE entry
+        self._unique_only: dict[str, list[dict]] = {}
         for u in self._uniques:
+            if (u["form"], u["pos"], u.get("case_val")) in self._UNIQUE_DROPS:
+                continue
             key = (u["pos"], u.get("decl_which", 0), u.get("decl_var", 0))
             self._uniques_index.setdefault(key, []).append(u)
             # Resolve which DICTLINE entry/entries this UNIQUE belongs to.
@@ -580,6 +659,11 @@ class Generator:
                     if (e["decl_which"], e["decl_var"]) == (key[1], key[2])
                 ]
                 u["_source_entry_ids"] = {e["id"] for e in (same_class or named)}
+                if not named:
+                    for lemma in override_lemmas:
+                        self._unique_only.setdefault(
+                            normalize_latin(lemma), []
+                        ).append(u)
             else:
                 u["_source_entry_ids"] = self._resolve_unique_source(u, entries_by_class)
             # Index by resolved source entry id (skip orphans with None).
@@ -712,8 +796,12 @@ class Generator:
             raise ValueError(f"sort must be 'ud' or 'paradigm', got {sort!r}")
 
         entries = self.lookup(lemma)
+        if not entries:
+            return self._finish(
+                self._unique_only_forms(lemma, pos), sort, include_variants,
+            )
         if pos:
-            entries = [e for e in entries if e["pos"] == pos]
+            entries = [e for e in entries if _entry_has_pos(e, pos)]
         if proper is not None:
             kept = [e for e in entries if _is_proper_entry(e) is proper]
             if kept:
@@ -822,6 +910,16 @@ class Generator:
             ]
             if _is_dem_entry(entry):
                 forms = [replace(f, form=f.form + "dem") for f in forms]
+            tackon = _pack_tackon(entry)
+            if tackon:
+                variant = tackon in _VARIANT_TACKONS
+                forms = [
+                    replace(
+                        f, form=_join_tackon(f.form, tackon),
+                        alternate=f.alternate or variant,
+                    )
+                    for f in forms
+                ]
             cache[entry["id"]] = forms
         return forms
 
@@ -895,10 +993,9 @@ class Generator:
                 if source_ids is not None and not (source_ids & lemma_entry_ids):
                     continue
                 upos = _ud_pos(ref_entry)
-                feats = _build_feats(u, u["pos"])
                 if not u["form"]:
                     continue
-                add(Form(form=u["form"], lemma=lemma, upos=upos, feats=feats))
+                add(self._unique_form(u, lemma, upos))
 
         # Attach UNIQUES bound to this lemma's entries by resolved source id,
         # regardless of their declared class. Covers cross-class-labelled
@@ -908,13 +1005,31 @@ class Generator:
             for u in self._uniques_by_source.get(entry["id"], []):
                 if not u["form"]:
                     continue
-                feats = _build_feats(u, u["pos"])
-                add(Form(
-                    form=u["form"], lemma=lemma, upos=_ud_pos(entry),
-                    feats=feats,
-                ))
+                add(self._unique_form(u, lemma, _ud_pos(entry)))
 
         return all_forms
+
+    def _unique_form(self, unique: dict, lemma: str, upos: str) -> Form:
+        """The Form of one UNIQUES line."""
+        return Form(
+            form=unique["form"], lemma=lemma, upos=upos,
+            feats=_build_feats(unique, unique["pos"]),
+            alternate=(unique["form"], unique["pos"]) in self._UNIQUE_ALTERNATES,
+        )
+
+    def _unique_only_forms(self, lemma: str, pos: str | None) -> list[Form]:
+        """Forms of a lemma that exists only in UNIQUES.LAT (``quisquis``,
+        ``unusquisque``): its uniques, bound by ``_UNIQUE_LEMMA_OVERRIDES``."""
+        forms: list[Form] = []
+        seen: set[tuple[str, str]] = set()
+        for u in self._unique_only.get(normalize_latin(lemma), []):
+            if pos and u["pos"] != pos:
+                continue
+            f = self._unique_form(u, lemma, _ud_pos({"pos": u["pos"]}))
+            if f.form and (f.form, f.feats) not in seen:
+                seen.add((f.form, f.feats))
+                forms.append(f)
+        return forms
 
     @staticmethod
     def _finish(
@@ -936,6 +1051,14 @@ class Generator:
         - VPAR rules (class-specific + generic VPAR 0.0 for PPP)
         - SUPINE rules (always generic SUPINE 0.0)
         """
+        if entry["pos"] == "PACK":
+            # A compound pronoun's PACK entry (stems `qu` / `cu`) inflects by the
+            # PRON 1 x rules; ``_entry_forms`` adds the tackon.
+            if not _pack_tackon(entry):
+                return []
+            entry = {**entry, "pos": "PRON"}
+        elif _is_compound_stub(entry):
+            return []
         pos = entry["pos"]
         upos = _ud_pos(entry)
         forms: list[Form] = []
@@ -1087,6 +1210,27 @@ class Generator:
                 if rule.get("freq") != "A":
                     slot = (rule.get("case_val"), rule.get("number"), rule["stem_key"])
                     if slot in covered_slots:
+                        alternate = True
+                # (b2) qu- pronouns (PRON 1 x): dat./abl. pl. `quis` beside
+                #     `quibus` (both freq A in INFLECTS; A&G 150c), and the
+                #     plural of a compound DICTLINE marks "(no pl.)"
+                #     (`quisquam`).
+                #     Also the indefinite `qua` (`si qua`: nom. sg. fem.
+                #     PRON 1 3, nom./acc. pl. neut. 1 8) under `qui` / `quis`,
+                #     beside `quae`; `aliqua` is the standard form of aliquis.
+                if pos == "PRON" and entry.get("decl_which") == 1:
+                    if rule.get("number") == "P" and (
+                        (rule.get("case_val") in ("DAT", "ABL")
+                         and rule.get("ending") == "is")
+                        or "(no pl.)" in (entry.get("meaning") or "")
+                    ):
+                        alternate = True
+                    if (
+                        entry.get("stem1") == "qu"
+                        and entry.get("decl_var") in (3, 8)
+                        and rule.get("decl_var") == entry.get("decl_var")
+                        and rule.get("case_val") in ("NOM", "ACC")
+                    ):
                         alternate = True
                 # (c) -ius/-ium genitive singular (N 2 4, N 2 5): WW tags the
                 #     contracted -i and the full -ii by period, which leaves

@@ -212,8 +212,28 @@ Includes [0.13.1] below, which was not published separately.
 - **Pronoun headwords were bare stems** for 98 DICTLINE entries: `qu` (84), `aliqu`,
   `h`, `ist`, `i`. These were lemmas in `token._.ww`, keys in the lexicon and in
   `Generator` (`generate("qu")`). Now `qui` (relative, adjectival), `quis`
-  (interrogative, substantive indefinite), `aliquis` / `aliqui`, `hic`, `iste`,
+  (interrogative, substantive indefinite), `aliquis` / `aliqui`, `hic`, `istic`,
   `idem`. `hic` had only the adverb in the lexicon; its pronoun entry was under `h`.
+  <<PJB: CHECK>> `ist` is the PRON 3 1 entry (`istic`, `istaec`, `istoc`), a
+  separate lemma from `iste` (PRON 6 1): `istunc`, `istaec` lemmatize as `istic`.
+- <<PJB: CHECK>> **Generator: pronoun paradigms.**
+  - Compound pronouns (`quidam`, `quisque`, `quisquam`, `quicumque`, `quilibet`,
+    `quivis`, `quispiam`, `quisnam`, `quinam`) are built from DICTLINE's PACK
+    entries as qu- form + tackon, with `m` → `n` before `-dam`: `quendam`,
+    `quorundam`, `quibusdam`. 0.13.0 gave `quidamem`, `quidamo`, and nothing for
+    `quisnam` / `quinam`. `generate(pos="PRON")` includes PACK entries.
+  - `idem` has its own paradigm (`eadem`, `eiusdem`, `eundem`, `eorundem`); in
+    0.13.0 the forms, without `-dem`, were under the stem `i`.
+  - `qui`, `quis` and `aliquis` no longer list UNIQUES forms of other words
+    (`unusquisque`, `quemquem`, `quippiam`). `quisquis` and `unusquisque`, which
+    exist only in UNIQUES.LAT, are generated from those lines.
+  - Alternates: dat./abl. pl. `quis` beside `quibus`; indefinite `qua` under
+    `qui` / `quis`; `-lubet`, `-cunque`; the plural of `quisquam` (DICTLINE: "no
+    pl."); `ec` (hic).
+- <<PJB: CHECK>> `ille`, `iste`, `ipse` had no ablative singular feminine: INFLECTS.LAT
+  has `PRON 6 0 ABL S F a` commented out. The build restores it, so the paradigms
+  have `illa` and the analyzer reads `illa`, `ista`, `ipsa` as ablative too. The
+  analyzer listed their nominative singular twice; now once.
 - DICTLINE's PACK entries (`(w/-dam) certain`, `(w/-que) each`, ...) were keyed `qu`,
   `qui` and `quis`, so `qui` carried senses of `quilibet` and `quicumque`. They are
   keyed by their compound now (`quidam`, `quisque`, `quisnam`, `quinam`, ...), and

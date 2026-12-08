@@ -288,3 +288,18 @@ def test_ibidem_adverb_ranks_first(analyzer):
     # OVR-009: the adverb (DICTLINE freq D) outranks ibis acc. sg. (freq C)
     parses = analyzer.analyze("ibidem")
     assert (parses[0].lemma, parses[0].pos) == ("ibidem", "ADV")
+
+
+@pytest.mark.parametrize("form,lemma", [("illa", "ille"), ("ista", "iste"),
+                                        ("ipsa", "ipse")])
+def test_demonstrative_ablative_feminine(analyzer, form, lemma):
+    # INFLECTS has `PRON 6 0 ABL S F a` commented out; the build restores it
+    parses = [(p.lemma, p.case, p.number, p.gender) for p in analyzer.analyze(form)]
+    assert (lemma, "ABL", "S", "F") in parses
+    assert len(parses) == len(set(parses))  # nominative no longer listed twice
+
+
+def test_istic_forms_take_lemma_istic(analyzer):
+    assert {p.lemma for p in analyzer.analyze("istunc")} == {"istic"}
+    assert "iste" not in {p.lemma for p in analyzer.analyze("istaec")}
+    assert {p.lemma for p in analyzer.analyze("istum")} == {"iste"}
