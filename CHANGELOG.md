@@ -141,8 +141,8 @@ Includes [0.13.1] below, which was not published separately.
   the default paradigm listed both conjugations (`degunat`, `degunit`). Override
   OVR-008 (`src/latincy_lexicon/data/overrides/OVR-008-deguno-third-conjugation.toml`)
   makes the 3rd conjugation canonical, as in Lewis & Short (`degunere`); 1st-conj
-  forms are alternates. An entry an override marks `shadowed` is treated as a duplicate of its same-sense sibling whatever
-  its `age` and `freq`.
+  forms are alternates. An entry an override marks `shadowed` is treated as a
+  duplicate of its same-sense sibling whatever its `age` and `freq`.
 - <<PJB: CHECK>> `ibidem`: the adverb is coded freq D in DICTLINE, below `ibis` "ibis" (freq C),
   whose acc. sg. is also `ibidem`, so the analyzer ranked the noun first. Override
   OVR-009 (`src/latincy_lexicon/data/overrides/OVR-009-ibidem-adverb-frequency.toml`)
