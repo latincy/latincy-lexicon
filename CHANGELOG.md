@@ -9,272 +9,82 @@ latest changes to the codebase.*
 
 Includes [0.13.1] below, which was not published separately.
 
+<<PJB: CHECK>> this whole section: rewritten short, 2026-12-08 (Claude draft).
+
 ### Added
-- `build_generator()` (exported from `latincy_lexicon`): bundled-data `Generator`,
-  sharing the `build_analyzer()` disk cache. Replaces
-  `Generator.from_json(build._analyzer_cache_file(build.data_dir()))`.
-- `Generator.generate_entry(entry, lemma)`: forms of one DICTLINE entry, same
-  post-processing as `generate()`. Keeps homographs apart (`pario` "bear" V 3 1 /
-  "settle a debt" V 1 1).
-- `Generator.generate(..., attested=form)`: uses only the entries that generate
-  `form` as a clean form, with their same-sense siblings (case/i-j/u-v-
-  insensitive); falls back to all entries if none does (an alternate-only form
-  such as `capso` belongs to the whole lemma).
-- `Generator.from_payload(payload)`: build from an analyzer payload; used by
-  `from_json` and `build_generator`.
-- `Generator.to_lookup_dict(..., lowercase_keys=None)`: a capitalized form also gets
-  its lowercase spelling as a key (`Achillem`, `achillem`). The default follows the
-  lemma as given: lowercase (`achilles`) yes, capitalized (`Achilles`) no, as in
-  0.13.0. `True` / `False` apply to every lemma.
-- `Generator.generate(..., proper=None)`: `True` uses only the lemma's
-  capitalized entries, `False` only its lowercase ones; if it has none of that
-  kind, all entries. `deus` (stem `De`) counts as lowercase. 105 lemmas have both
-  (`lucius` praenomen / "pike", `gallus` Gaul / "cock", `cupido`, `augustus`).
-- Overrides: `[target] match = "all"` applies to every matching entry, not just
-  the first.
-- Overrides: `[[target]]` (array-of-tables) applies one change to several words
-  under one ID and reason. A change whose value an entry already has is skipped
-  and leaves no `_overrides` record.
+- `build_generator()`: a `Generator` from the bundled data, with no build step;
+  `Generator.from_payload(payload)` builds one from an analyzer payload.
+- `Generator.generate_entry(entry, lemma)`: the forms of one dictionary entry,
+  to keep homographs apart (`pario` "bear" / "settle a debt").
+- `Generator.generate(..., attested=form)` uses the entry that produces a form
+  seen in a text; `proper=True` / `False` uses a lemma's capitalized or lowercase
+  entries (`Lucius` praenomen / `lucius` "pike").
+- `Generator.to_lookup_dict(..., lowercase_keys=)`: a capitalized form can also
+  get its lowercase spelling as a key (`Achillem`, `achillem`).
+- `Parse.pronoun_kind` (relative, interrogative, indefinite, ...), also in
+  `token._.ww`.
+- Overrides can apply one change to every matching entry (`match = "all"`) or to
+  several words (`[[target]]`).
 
 ### Changed
-- **`whitakers_words`: `ls_index_path` no longer opts out of the bundled lexicon +
-  analyzer.** Only `lexicon_path` / `analyzer_path` (or `use_bundled_*=False`) do;
-  the L&S paths add the fill-only gloss fallback on top. Before, bundled WORDS data
-  and the L&S fallback could not be combined. Callers passing only L&S paths now
-  also get WORDS glosses; pass `use_bundled_lexicon=False` / `use_bundled_analyzer=False`
-  for the old L&S-only behavior.
-- **`include_variants=False` now filters verb alternates** (was nouns only).
-  `servo` 3sg perfect: `servavit` (was `servassit`, `servavit`).
-- **Verb alternate detection reads conjugation from the WW class**
-  (`decl_which`/`decl_var`), not the headword shape. Irregular classes (fero 3 2,
-  fio 3 3, sum 5, eo/volo 6, defectives 7) are checked on perfect stem only.
-  `esse`, `posse`, `velle`, `it`, `fert` etc. are no longer flagged; 1st-conj
-  `creo`, `nuntio`, `do`, `sto` (read as 2nd/4th/3rd before) no longer have
-  their present system flagged.
-- Class-8 entries (WW sigmatic paradigm: `amass-`, `servass-`, `caps-`) yield only
-  alternates. `capso`, `capsim` were unflagged.
-- An entry with `age` ≠ X whose first sense matches a more frequent same-POS
-  sibling is a duplicate: its forms are alternates in every cell the sibling
-  fills. 48 entries (32 V, 14 N, 2 PRON), e.g. medieval `eo` V 1 1 (`eare`,
-  `evit`), archaic `adsum` `arfu-`, late `lacus` 2nd decl. Cells only the
-  duplicate fills stay clean (`adsto` `adstaturus`, `incolo` `incolatum`).
-- **Generator: verb forms are filtered by DICTLINE verb kind, as WORDS does**
-  (`Allowed_Stem`). INFLECTS is keyed by conjugation only, so every verb got a full
-  active and passive. Rejected forms are no longer generated, even with
-  `include_variants=True`:
-  - DEP (777 entries): no active finite or infinitive forms except the future
-    infinitive (`hortat`, `seque`, active infinitive `hortare`).
-  - SEMIDEP (72): no present-system passive and no perfect-system active
-    (`audetur`, `ausi`). WORDS checks only the indicative, subjunctive and
-    imperative; the infinitives (`auderi`, `ausisse`) are dropped too.
-  - IMPERS (67): 3rd person only. WORDS also rejects the infinitive; it is kept
-    (`oportere`).
-
-  Participles, gerundive and supine are unchanged.
-- `facio` and 72 compounds that keep `-facio` (`patefacio`, `calefacio`): the
-  present-system passive (`facitur`, `faci`) is an alternate, as these verbs take
-  it from `fio`. `factus`, `faciendus` and the `-ficio` compounds (`conficitur`)
-  are unchanged.
-- `possum`, `praepossum`: future infinitive `potfore` is an alternate.
-- A form generated by several entries is alternate only if every entry flags it
-  (previously the first entry's flag won).
-- Within a cell, non-alternate forms come first, for `sort="ud"` and
-  `"paradigm"`.
-- A verb or participle rule with WW `age` ≠ X or `freq` ≠ A is an alternate when
-  its cell also has a standard (X, A) rule: `fiere` beside `fieri` (all `-fio`
-  compounds), `ientis` beside `euntis`, gen. pl. `-ntum` beside `-ntium`, 3pl
-  perfect `-ere` beside `-erunt`, 2sg passive `-re` beside `-ris`. Age alone does
-  not flag (WW codes 3rd-conj gerundive `-endus` D, `-undus` B).
-- **-ius/-ium genitive singular (N 2 4, N 2 5): `-ii` is canonical** for common
-  nouns (`filii`, `consilii`); contracted `fili` etc. are alternates. Personal
-  names (WW noun kind N, 40 entries) take `-i` (`Claudi`, `Pompei`, `Vergili`;
-  Bennett §25.1), `-ii` alternate. Citations match (`Claudius, Claudi, m.`;
-  shared `principal_parts.ius_genitive_ending`). `consilium`, `imperium`,
-  `auxilium` had no clean genitive.
-- A capitalized entry keeps its capital when looked up by a lowercase lemma, as
-  the spaCy `paradigm_generator` always does (`normalize_latin`): `claudius` →
-  `Claudi` (was `claudi`, with `Claudi` an alternate). Only `deus` (stem `De`) is
-  still split into lowercase standard + capitalized alternate; the allowlist moved
-  to `principal_parts.LOWERCASE_DISPLAY_HEADWORDS`, shared with the build.
-- `to_lookup_dict`: the lowercase spelling of a capitalized form never takes a key
-  that a listed lemma generates exactly, in either list order: `["marius", "mare"]`
-  gives `mari` → `mare` (0.13.0: `marius`) and `Mari` → `marius`. Over all <<PJB: CHECK>> 35,557
-  lemmas, 9,229 capitalized keys get 7,956 lowercase keys; for the other 1,273 the
-  lowercase spelling is already a form (`luci` lux, `servi` servus, `claudi` claudus).
-- Verb cells with no clean form, freq A/B lemmas: 7,373 → 497 (rest: `futus`-type
-  PPPs of sum compounds, class-8-only stubs, `eo` present participle). Non-verb:
-  99 → 27. The participle, age/freq and per-cell shadowing changes take a
-  further 114 cells off (242 → 128 on `generate(pos="V")`; no cell loses its
-  last clean form).
-- Lexicon/analyzer cache key hashes all bundled WW files, the package's Python
-  sources and the override files (was DICTLINE and `build.py`).
-- sdist contains `src/`, `tests/`, `README.md`, `CHANGELOG.md`, `LICENSE`,
-  `CITATION.cff` and `pyproject.toml` only (was every tracked file: notebooks,
-  `uv.lock`, `.github/`, `assets/`). Wheel unchanged.
+- **Default paradigms are the textbook ones.** `include_variants=False` now
+  filters verb alternates too (was nouns only): archaic and rare forms
+  (`servassit`, `capso`, `fiere`), duplicate period-specific entries (medieval
+  1st-conjugation `eo`), contracted genitives (`fili`; names keep `Claudi`).
+  `include_variants=True` returns everything.
+- **Forms Whitaker's Words itself rejects are no longer generated**: active forms
+  of deponents (`hortat`), present passives of semideponents (`audetur`), 1st and
+  2nd persons of impersonals. INFLECTS lists them for every verb; WORDS filters
+  them by verb kind.
+- `facio` and its `-facio` compounds: the present passive (`facitur`) is an
+  alternate, as these verbs take it from `fio`.
+- **Pronouns.** Headwords are lemmas (`qui`, `quis`, `aliquis`, `hic`, `idem`;
+  were the stems `qu`, `aliqu`, `h`, `i`). Compound pronouns (`quidam`, `quisque`,
+  `quisquam`, `quicumque`, ...) parse and gloss as themselves (were `qui`, "who")
+  and have their own paradigms (`quendam`, `quorundam`), as does `idem`.
+- `whitakers_words`: passing `ls_index_path` no longer turns off the bundled
+  lexicon and analyzer. Pass `use_bundled_lexicon=False` /
+  `use_bundled_analyzer=False` for the old L&S-only behavior.
+- `paradigm_generator` no longer merges a name's forms with those of its
+  common-noun homograph (`Lucius` / `lucius`).
+- A capitalized entry keeps its capital when looked up by a lowercase lemma
+  (`claudius` → `Claudi`).
+- The sdist contains source, tests and docs only.
 
 ### Fixed
-- Adjectives and numerals with no comparative, superlative or ordinal stem no
-  longer generate bare endings as forms (`abactus` → `or`, `oris`, `mus`;
-  `ambo` → `a`, `ae`). Present since before 0.13.0; these also reached
-  `to_lookup_dict`.
-- Present participle and gerundive of eo and compounds (`iens, euntis`,
-  `eundus`), volo/nolo/malo (`volens`) and inquam (`inquiens`): WW keys these to
-  the class variant (`VPAR 6 1`, `6 2`, `7 2`), which the generator never read.
-  `eo` previously showed only the alternate `eans`. Class 5 is excluded (`VPAR 5 1`
-  builds `abens`, `prodens`; WW lists `absens`, `potens` as ADJ).
-- L&S `ib.` passage numbers: a parenthetical alternate, a second reference or a
-  span no longer adds URN components (`ib. 3, 5, 2 (al. 4)` → `3:5:2`, was
-  `3:5:2:4`); an upper-case Roman book number is read (`ib. IV, 18` → `4:18`, was
-  `18`). None of the 10,198 `anaphora_fill` URNs from the bundled L&S changes.
-- `edo` "put forth" was coded V 1 1 in DICTLINE (`edabat`, `edare`). Override
-  OVR-006 (`src/latincy_lexicon/data/overrides/OVR-006-edo-emit-conjugation.toml`)
-  recodes all seven entries to V 3 1 (`edebat`, `edere`). Citation unchanged.
-- Eight -ius names were coded N 2 1 in DICTLINE: `Octavius`, `Mercurius`,
-  `Theodosius`, `Constantius`, `Honorius`, `Ignatius`, `Favonius`, `Sulpicius`
-  (voc. `Octavie`, gen. `Octavii` only). Override OVR-007
-  (`src/latincy_lexicon/data/overrides/OVR-007-ius-names-declension.toml`) recodes
-  them N 2 5, as `Lucius`, `Claudius`: voc. `Octavi`, gen. `Octavi` with `Octavii`
-  alternate; citation `Mercurius, Mercuri, m.` (was `Mercurii`). `Sulpicius`, coded
-  noun kind P (person), is also recoded kind N (name), which is what selects the
-  `-i` genitive. Personal names taking `-i`: 40 → 48.
-- `deguno` "taste" is coded V 1 1 and V 3 1 in DICTLINE, same sense and freq F;
-  the default paradigm listed both conjugations (`degunat`, `degunit`). Override
-  OVR-008 (`src/latincy_lexicon/data/overrides/OVR-008-deguno-third-conjugation.toml`)
-  makes the 3rd conjugation canonical, as in Lewis & Short (`degunere`); 1st-conj
-  forms are alternates. An entry an override marks `shadowed` is treated as a
-  duplicate of its same-sense sibling whatever its `age` and `freq`.
-- `ibidem`: the adverb is coded freq D in DICTLINE, below `ibis` "ibis" (freq C),
-  whose acc. sg. is also `ibidem`, so the analyzer ranked the noun first. Override
-  OVR-009 (`src/latincy_lexicon/data/overrides/OVR-009-ibidem-adverb-frequency.toml`)
-  sets the adverb to freq B; it ranks first.
-- **`whitakers_words` glossed proper names as unrelated words** when the
-  inflected form segments as one: `Medeam` → medeor "heal, cure", `Circe` →
-  circus "race course", `Argus` → arguo, `Elide` → elido. For a `PROPN` token, a
-  parse whose headword is not the lemma is now set aside when (1) Lewis & Short
-  has the lemma (L&S paths configured) or (2) the parse is a verb, participle or
-  supine (`Dictam` was "say, declare, state"). The token then
-  takes a lemma-matching parse, else the L&S gloss, else no gloss; the other
-  word's entry no longer leads `token._.lexicon`. Set-aside parses remain in
-  `token._.ww`, last. Closed-class parses (PRON, PREP, CONJ, NUM, INTERJ) are
-  never set aside. On one 13,018-token edition (768 `PROPN`): 32 tokens change,
-  none outside `PROPN`; 16 `PROPN` lemma/form pairs still take another headword's
-  gloss, as before (mis-tagged common words: `Nauem` → navis, `Stygem` → Styx).
-- 3rd-conjugation 2sg imperative: `dic`, `duc`, `fac` and compounds (`adduc`,
-  `edic`) are standard, archaic `dice`, `duce`, `face` alternates (A&G §182). All
-  other 3rd-conjugation verbs, 3rd-io included, take stem + `e`; the bare stem WW
-  also builds is an alternate (`reg`, `cap`, `confic`).
-- UNIQUES `vult`, `vultis`, `vis` belong to `volo` "wish" (V 6 2) only; they were
-  attached to `volo` "fly" (V 1 1) too, so `generate_entry` and
-  `generate(..., attested="uult")` returned `volare`, `volat`.
-- Overrides: `reason_short` written after the `[change]` table (all six bundled
-  overrides) was recorded as `""` in each entry's `_overrides`; it is now read
-  from there too.
-- **Analyzer: a form spelled with `u` / `i` did not reach a stem, ending or
-  UNIQUES form written with `v` / `j`** when the stem also had a vowel `u`, or any
-  `j`. Lookup tried the form as typed, all-`u` and all-`v`; every key is now
-  matched in normalized spelling (v→u, j→i, lowercase). 2,325 of 39,346 DICTLINE
-  entries had such a stem (127 freq A): `uenus` → Venus, `uulnus`, `iuuenis`,
-  `iam`, `eius`, `uult`, enclitic `-ue`. LatinCy pipelines write `u` for `v`, so
-  these tokens were glossed from another word's parse (`iam` "go, walk", from `eo`)
-  or from the lexicon fallback. `stem` and `ending` in a parse still show the form
-  as typed. A `v`-spelled form now also matches a `u` stem (`volvi`: `volvo`, and
-  `volo` perfect `volui`).
-- **Analyzer dropped the second of two same-spelled words** with the same class
-  and gender (duplicates were removed by lemma, not by entry): `caelum` "sky"
-  behind "chisel", `gladius` "sword" behind "swordfish", `leo` "lion" behind "Leo
-  (name of several Popes)", `occido` "kill" behind "fall", `pono` behind its
-  archaic duplicate. 743 DICTLINE words share headword, class and gender with an
-  earlier one. Each word now keeps
-  its parses (a `|` continuation line counts with its main line) and frequency
-  ranks them; `token._.ww` lists more parses for such forms. Parses identical in
-  lemma, features, pronoun kind and sense are merged, keeping the more frequent
-  DICTLINE line: WW splits `qu-` over ~30 PRON lines.
-- `Parse.age` and `token._.ww[i]["age"]` held the entry's `freq`; now its `age`.
-- `whitakers_words`: a singular token does not take a sense WW marks `(pl.)` when
-  it has another parse: `liber` "book" (was "children (pl.)"), `lectum` "bed" (was
-  "chosen/picked/selected men (pl.)"), `suum` "his/one's (own)" (was "his men
-  (pl.)").
-- **Analyzer: PACKON pronouns parse as themselves.** `quidam`, `quisque`,
-  `quisquam`, `quicumque`, `quilibet`, `quivis`, `quispiam` were parsed only as
-  `qui` / `quis` plus a tackon, so they were glossed "who". A qu- pronoun form
-  followed by a PACKON from ADDONS.LAT (`-dam`, `-que`, `-quam`, `-cumque`,
-  `-libet`, `-vis`, `-piam`) now also parses as the compound, with the base form's
-  case, number and gender (`cuiusdam` gen. sg. `quidam`; `quendam`, `quorundam`
-  with `m` → `n`). It replaces the `qui` / `quis` pronoun + tackon parse, except
-  for `-que`, which stays the enclitic too (`quaeque` "and which"). Other parses of
-  the form are kept and can rank first in the analyzer (`quidam` `qui` ADV,
-  `quisquam` `queo`). <<PJB: CHECK>> `-cum` is unchanged.
-  `quidam` ×40 "who" → "certain".
-- ADDONS parser: a tackon's meaning line, which starts with `TACKON` or `PACKON`,
-  was read as a new tackon. This made tackons of `w/hic`, `with`, `of`, `!`,
-  `w/gen` and others, and left the real tackons without a meaning. 29 tackons
-  now, each with its meaning.
-- **Pronoun headwords were bare stems** for 98 DICTLINE entries: `qu` (84), `aliqu`,
-  `h`, `ist`, `i`. These were lemmas in `token._.ww`, keys in the lexicon and in
-  `Generator` (`generate("qu")`). Now `qui` (relative, adjectival), `quis`
-  (interrogative, substantive indefinite), `aliquis` / `aliqui`, `hic`, `istic`,
-  `idem`. `hic` had only the adverb in the lexicon; its pronoun entry was under `h`.
-  `ist` is the PRON 3 1 entry (`istic`, `istaec`, `istoc`), a
-  separate lemma from `iste` (PRON 6 1): `istunc`, `istaec` lemmatize as `istic`.
-- **Generator: pronoun paradigms.**
-  - Compound pronouns (`quidam`, `quisque`, `quisquam`, `quicumque`, `quilibet`,
-    `quivis`, `quispiam`, `quisnam`, `quinam`) are built from DICTLINE's PACK
-    entries as qu- form + tackon, with `m` → `n` before `-dam`: `quendam`,
-    `quorundam`, `quibusdam`. 0.13.0 gave `quidamem`, `quidamo`, and nothing for
-    `quisnam` / `quinam`. `generate(pos="PRON")` includes PACK entries.
-  - `idem` has its own paradigm (`eadem`, `eiusdem`, `eundem`, `eorundem`); in
-    0.13.0 the forms, without `-dem`, were under the stem `i`.
-  - `qui`, `quis` and `aliquis` no longer list UNIQUES forms of other words
-    (`unusquisque`, `quemquem`, `quippiam`). `quisquis` and `unusquisque`, which
-    exist only in UNIQUES.LAT, are generated from those lines.
-  - Alternates: dat./abl. pl. `quis` beside `quibus`; indefinite `qua` under
-    `qui` / `quis`; `-lubet`, `-cunque`; the plural of `quisquam` (DICTLINE: "no
-    pl."); `ec` (hic).
-- `ille`, `iste`, `ipse` had no ablative singular feminine: INFLECTS.LAT
-  has `PRON 6 0 ABL S F a` commented out. The build restores it, so the paradigms
-  have `illa` and the analyzer reads `illa`, `ista`, `ipsa` as ablative too. The
-  analyzer listed their nominative singular twice; now once.
-- DICTLINE's PACK entries (`(w/-dam) certain`, `(w/-que) each`, ...) were keyed `qu`,
-  `qui` and `quis`, so `qui` carried senses of `quilibet` and `quicumque`. They are
-  keyed by their compound now (`quidam`, `quisque`, `quisnam`, `quinam`, ...), and
-  the `(w/-...)` prefix is dropped from PRON / PACK meanings, `idem` included
-  ("same, the same", was "(w/-dem ONLY, idem, eadem, idem) same"). `quinam` and
-  `quisnam` are new lexicon keys.
-- Analyzer: `idem` parses (`i` + `-dem`; the base was required to have two
-  letters). As in WORDS, `-dem` attaches only to the `idem` entry (PRON 4 2), and
-  that entry parses only with `-dem`: `eius`, `ea` are `is` only, `eadem` `idem`
-  only. Other words lose `-dem` misparses (`sedem` as `sui`, `mercedem` as
-  `merx`); `Aulidem` and `Iliadem`, which had only such a parse, have none.
-- Analyzer: the `-nam` lemma follows the base pronoun, as the lexicon keys do:
-  `quis` → `quisnam`, `qui` → `quinam`.
-- README: `token._.ww` needs no build step (Quick Start, Data Setup). `lewis_short`
-  with no entry store gives ids only; `build-ls` builds the store.
-- INFLECTS PRON 1 8 / 1 9 neuter plural endings are swapped in the build: DICTLINE
-  codes the relative and interrogative `qu-` entries 1 9 and `aliqu` 1 8, so the
-  relative's neuter plural was `qua` and never `quae`, and `aliqu` gave `aliquae`.
-- `Parse.pronoun_kind` (and `token._.ww[i]["pronoun_kind"]`): REL, INTERR, INDEF,
-  ADJECT, ... from DICTLINE. Among one lemma's parses of equal frequency the
-  analyzer orders relative, interrogative, then adjectival and indefinite: `qua`
-  "who" (was "anyone/anybody/anything").
-- With the PACKON change above, Ritchie's: 76 tokens change against the previous
-  candidate, all in pronouns: `quidam` ×40, `idem` ×15, `qua` ×15, `quisque` ×3,
-  `quisquam` ×2, `quonam`.
-- The `quivis` lexicon entry (added for PACKON pronouns) was keyed `quivis`, so
-  the lemma `quiuis` did not find it. Keyed `quiuis` now, like every other entry.
-- `paradigm_generator` merged the forms of a lemma's capitalized and lowercase
-  entries (`lucius` → `Luci` praenomen and `lucii` "pike"). It now passes
-  `proper=`: `PROPN` takes the capitalized entry, `NOUN` the lowercase one, other
-  parts of speech follow the token's capital unless it starts the sentence
-  (`Puniceum` "Carthaginian", `puniceum` "scarlet").
-- The analyzer had no present participles or gerundives (and so no gerunds):
-  verb stems were indexed as participle stems only for stem keys 3 and 4, while
-  INFLECTS builds these forms on the present stem. `amans`, `legens`, `audiens`,
-  `amandus`, `monendo`, `capiendi` now parse.
-- `whitakers_words` ranks a form's own N/ADJ entry above the new present
-  participle or gerundive parse (`ardente` "burning", `continentem` "mainland",
-  `iurando` "oath"), so existing glosses hold. Ritchie's: 3 tokens change,
-  `suspicans` ×2 ("fin." → "mistrust, suspect") and `adstantes` ("stand
-  at/on/by" → "stand at/on/by/near").
+- Analyzer: a form spelled with `u` / `i` now matches a stem written with `v` /
+  `j` (`uenus`, `iuuenis`, `iam`). LatinCy pipelines write `u`, so such tokens
+  were glossed from another word (`iam` "go, walk").
+- Analyzer kept only the first of two same-spelled words: `caelum` "sky" was
+  hidden behind "chisel" (also `leo`, `occido`). Both are kept, ranked by
+  frequency.
+- Analyzer now parses present participles, gerundives and gerunds (`amans`,
+  `amandus`, `monendo`).
+- `whitakers_words`: a proper name is no longer glossed as an unrelated word
+  (`Argus` from `arguo`); a singular token no longer takes a plural-only sense
+  (`liber` "book", was "children").
+- `ille`, `iste`, `ipse`: the ablative singular feminine (`illa`) was missing
+  from the analyzer and the paradigms.
+- `-dem` attaches only to `idem`: `mercedem` is `merces` (was `merx`), `equidem`
+  the adverb (was `equus`). `Aulidem` and `Iliadem`, which had only a `-dem`
+  parse, now have none.
+- Generator: present participle and gerundive of `eo`, `volo`, `nolo`, `malo`,
+  `inquam` (`iens, euntis`); no bare endings as forms (`abactus` → `or`); 2sg
+  imperatives (`dic`, `duc`, `fac`; `rege`, `cape`); `vult`, `vis` belong to
+  `volo` "wish" only; the relative's neuter plural is `quae` (was `qua`).
+- Dictionary corrections, each an override file in
+  `src/latincy_lexicon/data/overrides/`: `edo` "put forth" and `deguno` are 3rd
+  conjugation; eight -ius names (`Octavius`, `Mercurius`, ...) decline as names;
+  the adverb `ibidem` ranks above `ibis`.
+- `Parse.age` held the frequency code.
+- L&S `ib.` citations: alternates and second references no longer add URN
+  components.
+- README: `token._.ww` needs no build step; `lewis_short` without an entry store
+  gives ids only.
+
+### Known limits
+- In the analyzer alone, another parse of the base word can rank above a
+  compound pronoun (`quidam`: `qui` adverb first).
 
 ## [0.13.1] — unreleased
 
