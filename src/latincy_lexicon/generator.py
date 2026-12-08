@@ -200,6 +200,17 @@ _VPAR_VARIANT_CLASSES = {6, 7}
 _VERB_CELL_FIELDS = ("tense", "voice", "mood", "person", "number", "case_val", "gender")
 
 
+def _is_dem_entry(entry: dict) -> bool:
+    """The PRON 4 2 entry (``idem``): DICTLINE stores it as the stem of ``is``
+    with INFLECTS endings that only stand with the tackon ``-dem`` (ADDONS.LAT;
+    ``un`` + ``dem`` = ``eundem``, ``orun`` + ``dem`` = ``eorundem``). The
+    generator adds the ``-dem``, so ``idem`` gets its own paradigm."""
+    return (
+        entry.get("pos") == "PRON"
+        and (entry.get("decl_which"), entry.get("decl_var")) == (4, 2)
+    )
+
+
 _FINITE_MOODS = ("IND", "SUB", "IMP")
 _PRES_SYS = ("PRES", "IMPF", "FUT")
 _PERF_SYS = ("PERF", "PLUP", "FUTP")
@@ -805,10 +816,13 @@ class Generator:
         """Non-empty forms of *entry*, memoized in *cache* by entry id."""
         forms = cache.get(entry["id"])
         if forms is None:
-            forms = cache[entry["id"]] = [
+            forms = [
                 f for f in self._generate_entry(entry, lemma)
                 if f.form  # drop empty-surface forms (indeclinables)
             ]
+            if _is_dem_entry(entry):
+                forms = [replace(f, form=f.form + "dem") for f in forms]
+            cache[entry["id"]] = forms
         return forms
 
     def _generate_entries(

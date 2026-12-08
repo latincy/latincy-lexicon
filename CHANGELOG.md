@@ -64,7 +64,7 @@ Includes [0.13.1] below, which was not published separately.
   `include_variants=True`:
   - DEP (777 entries): no active finite or infinitive forms except the future
     infinitive (`hortat`, `seque`, active infinitive `hortare`).
-  - <<PJB: CHECK>> SEMIDEP (72): no present-system passive and no perfect-system active
+  - SEMIDEP (72): no present-system passive and no perfect-system active
     (`audetur`, `ausi`). WORDS checks only the indicative, subjunctive and
     imperative; the infinitives (`auderi`, `ausisse`) are dropped too.
   - IMPERS (67): 3rd person only. WORDS also rejects the infinitive; it is kept
@@ -143,7 +143,7 @@ Includes [0.13.1] below, which was not published separately.
   makes the 3rd conjugation canonical, as in Lewis & Short (`degunere`); 1st-conj
   forms are alternates. An entry an override marks `shadowed` is treated as a
   duplicate of its same-sense sibling whatever its `age` and `freq`.
-- <<PJB: CHECK>> `ibidem`: the adverb is coded freq D in DICTLINE, below `ibis` "ibis" (freq C),
+- `ibidem`: the adverb is coded freq D in DICTLINE, below `ibis` "ibis" (freq C),
   whose acc. sg. is also `ibidem`, so the analyzer ranked the noun first. Override
   OVR-009 (`src/latincy_lexicon/data/overrides/OVR-009-ibidem-adverb-frequency.toml`)
   sets the adverb to freq B; it ranks first.
@@ -186,7 +186,7 @@ Includes [0.13.1] below, which was not published separately.
   archaic duplicate. 743 DICTLINE words share headword, class and gender with an
   earlier one. Each word now keeps
   its parses (a `|` continuation line counts with its main line) and frequency
-  ranks them; `token._.ww` lists more parses for such forms. <<PJB: CHECK>> Parses identical in
+  ranks them; `token._.ww` lists more parses for such forms. Parses identical in
   lemma, features, pronoun kind and sense are merged, keeping the more frequent
   DICTLINE line: WW splits `qu-` over ~30 PRON lines.
 - `Parse.age` and `token._.ww[i]["age"]` held the entry's `freq`; now its `age`.
@@ -221,13 +221,13 @@ Includes [0.13.1] below, which was not published separately.
   ("same, the same", was "(w/-dem ONLY, idem, eadem, idem) same"). `quinam` and
   `quisnam` are new lexicon keys.
 - Analyzer: `idem` parses (`i` + `-dem`; the base was required to have two
-  letters). <<PJB: CHECK>> As in WORDS, `-dem` attaches only to the `idem` entry (PRON 4 2), and
+  letters). As in WORDS, `-dem` attaches only to the `idem` entry (PRON 4 2), and
   that entry parses only with `-dem`: `eius`, `ea` are `is` only, `eadem` `idem`
   only. Other words lose `-dem` misparses (`sedem` as `sui`, `mercedem` as
   `merx`); `Aulidem` and `Iliadem`, which had only such a parse, have none.
-- <<PJB: CHECK>> Analyzer: the `-nam` lemma follows the base pronoun, as the lexicon keys do:
+- Analyzer: the `-nam` lemma follows the base pronoun, as the lexicon keys do:
   `quis` → `quisnam`, `qui` → `quinam`.
-- <<PJB: CHECK>> README: `token._.ww` needs no build step (Quick Start, Data Setup). `lewis_short`
+- README: `token._.ww` needs no build step (Quick Start, Data Setup). `lewis_short`
   with no entry store gives ids only; `build-ls` builds the store.
 - INFLECTS PRON 1 8 / 1 9 neuter plural endings are swapped in the build: DICTLINE
   codes the relative and interrogative `qu-` entries 1 9 and `aliqu` 1 8, so the

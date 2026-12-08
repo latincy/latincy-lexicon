@@ -586,3 +586,12 @@ def test_paradigm_generator_picks_entry_by_token():
     assert "Punicei" in forms[2] and "punicei" not in forms[2]
     assert "punicei" in forms[3] and "Punicei" not in forms[3]
     assert {"Punicei", "punicei"} <= forms[4]
+
+
+def test_idem_paradigm_carries_dem(gen):
+    clean = {f.form for f in gen.generate("idem")}
+    assert {"idem", "eadem", "eiusdem", "eidem", "eundem", "eandem", "eodem",
+            "eorundem", "earundem", "eosdem", "easdem", "eisdem", "iisdem",
+            "eaedem", "iidem"} == clean
+    every = {f.form for f in gen.generate("idem", include_variants=True)}
+    assert every - clean == {"isdem"}
